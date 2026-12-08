@@ -97,6 +97,11 @@ final class CitationFormatterTest extends TestCase {
 		$this->assertStringContainsString( 'aria-label="DOI for A study of DMD (opens in a new tab)"', $html );
 	}
 
+	public function test_link_names_leave_out_the_titles_full_stop(): void {
+		$html = $this->formatter( array( 'new_tab' => true ) )->format( $this->article()->with( array( 'title' => 'A study of DMD.' ) ) );
+		$this->assertStringContainsString( 'aria-label="DOI for A study of DMD (opens in a new tab)"', $html );
+	}
+
 	public function test_link_settings_switch_links_off(): void {
 		$html = $this->formatter(
 			array(

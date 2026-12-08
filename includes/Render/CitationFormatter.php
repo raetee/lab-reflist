@@ -181,7 +181,8 @@ final class CitationFormatter {
 	 * @param string $title_text Plain title.
 	 */
 	private function link( string $url, string $label, string $title_text ): string {
-		$aria = $label;
+		$aria       = $label;
+		$title_text = rtrim( $title_text, '. ' );
 		if ( '' !== $title_text ) {
 			/* translators: 1: link text such as "DOI", 2: article title. */
 			$aria = sprintf( __( '%1$s for %2$s', 'lab-reflist' ), $label, $title_text );

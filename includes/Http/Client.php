@@ -89,9 +89,17 @@ final class Client implements ClientInterface {
 				if ( $status >= 200 && $status < 300 ) {
 					return $body;
 				}
-				$error = new HttpError(
+				$reason = self::reason( $body );
+				if ( '' !== $reason ) {
+					/* translators: 1: HTTP status code, e.g. 400; 2: the database's own explanation, e.g. "API key invalid". */
+					$message = sprintf( __( 'The data source returned HTTP status %1$d: %2$s', 'lab-reflist' ), $status, $reason );
+				} else {
 					/* translators: %d: HTTP status code, e.g. 503. */
-					esc_html( sprintf( __( 'The data source returned HTTP status %d.', 'lab-reflist' ), $status ) ),
+					$message = sprintf( __( 'The data source returned HTTP status %d.', 'lab-reflist' ), $status );
+				}
+
+				$error = new HttpError(
+					esc_html( $message ),
 					(int) $status,
 					esc_html( substr( trim( $body ), 0, 500 ) )
 				);
@@ -104,5 +112,19 @@ final class Client implements ClientInterface {
 			( $this->sleeper )( $this->base_delay * ( 2 ** $attempt ) );
 			++$attempt;
 		}
+	}
+
+	/**
+	 * The database's short explanation in an error body, e.g. NCBI's {"error":"API key invalid"} or
+	 * Europe PMC's "errMsg". A pattern rather than json_decode, because NCBI error bodies are not
+	 * always valid JSON.
+	 *
+	 * @param string $body Response body.
+	 */
+	private static function reason( string $body ): string {
+		if ( 1 !== preg_match( '/"(?:error|errMsg)"\s*:\s*"([^"\\\\]{1,200})"/', $body, $m ) ) {
+			return '';
+		}
+		return trim( $m[1] );
 	}
 }

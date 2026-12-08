@@ -122,6 +122,27 @@ final class ClientTest extends TestCase {
 		$this->assertSame( array(), $this->sleeps );
 	}
 
+	public function test_error_message_includes_the_databases_reason(): void {
+		// Body as returned by NCBI for a wrong API key (checked live on 2026-12-08).
+		$this->fake_http( array( self::resp( 400, "{\"error\":\"API key invalid\",\"api-key\":\"x\",\"type\":\"invalid\",\n\"status\":\"unknown\"}" ) ) );
+		try {
+			$this->client()->post_form( 'https://example.org', array() );
+			$this->fail( 'Expected HttpError' );
+		} catch ( HttpError $e ) {
+			$this->assertSame( 'The data source returned HTTP status 400: API key invalid', $e->getMessage() );
+		}
+	}
+
+	public function test_error_message_without_a_readable_reason(): void {
+		$this->fake_http( array( self::resp( 404, '<html>Not found</html>' ) ) );
+		try {
+			$this->client()->post_form( 'https://example.org', array() );
+			$this->fail( 'Expected HttpError' );
+		} catch ( HttpError $e ) {
+			$this->assertSame( 'The data source returned HTTP status 404.', $e->getMessage() );
+		}
+	}
+
 	public function test_user_agent_string(): void {
 		$this->assertSame(
 			'LabReflist/0.0.0-test (WordPress plugin; https://lab.example; mailto:pi@lab.example)',
