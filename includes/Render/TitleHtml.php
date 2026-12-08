@@ -34,19 +34,21 @@ final class TitleHtml {
 				continue;
 			}
 			$tag = strtolower( $m[2] );
+			// Not allowed, or self-closing: drop the tag, keep surrounding text.
 			if ( ! in_array( $tag, self::ALLOWED, true ) || str_ends_with( $part, '/>' ) ) {
-				continue; // Not allowed, or self-closing: drop the tag, keep surrounding text.
+				continue;
 			}
 			if ( '' === $m[1] ) {
 				$out   .= '<' . $tag . '>';
 				$open[] = $tag;
 				continue;
 			}
+			// A closing tag: close everything opened since its opening tag; ignore it if never opened.
 			$pos = array_search( $tag, $open, true );
 			if ( false === $pos ) {
-				continue; // Closing tag that was never opened.
+				continue;
 			}
-			while ( count( $open ) > $pos ) {
+			for ( $depth = count( $open ); $depth > $pos; $depth-- ) {
 				$out .= '</' . array_pop( $open ) . '>';
 			}
 		}

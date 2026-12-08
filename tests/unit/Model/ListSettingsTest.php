@@ -33,7 +33,11 @@ final class ListSettingsTest extends TestCase {
 	}
 
 	public function test_global_display_defaults_apply_to_unsaved_keys_only(): void {
-		$s = ListSettings::from_stored( array( 'layout' => 'p' ), 1000, array( 'layout' => 'ul', 'authors_shown' => 3 ) );
+		$display = array(
+			'layout'        => 'ul',
+			'authors_shown' => 3,
+		);
+		$s       = ListSettings::from_stored( array( 'layout' => 'p' ), 1000, $display );
 		$this->assertSame( 'p', $s->get( 'layout' ) );
 		$this->assertSame( 3, $s->get( 'authors_shown' ) );
 	}

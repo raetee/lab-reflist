@@ -161,18 +161,19 @@ final class SettingsPage {
 	 * Small read-only diagnostics table.
 	 */
 	private static function diagnostics(): void {
+		$cron = ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON )
+			? __( 'Disabled (DISABLE_WP_CRON). Lists refresh only if a server cron job calls wp-cron.php.', 'lab-reflist' )
+			: __( 'Enabled', 'lab-reflist' );
 		$rows = array(
-			__( 'Plugin version', 'lab-reflist' )    => LABRL_VERSION,
-			__( 'WordPress version', 'lab-reflist' ) => get_bloginfo( 'version' ),
-			__( 'PHP version', 'lab-reflist' )       => PHP_VERSION,
-			__( 'WP-Cron', 'lab-reflist' )           => ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON )
-				? __( 'Disabled (DISABLE_WP_CRON). Lists refresh only if a server cron job calls wp-cron.php.', 'lab-reflist' )
-				: __( 'Enabled', 'lab-reflist' ),
-			__( 'Contact email used', 'lab-reflist' ) => Options::contact_email(),
+			array( __( 'Plugin version', 'lab-reflist' ), LABRL_VERSION ),
+			array( __( 'WordPress version', 'lab-reflist' ), get_bloginfo( 'version' ) ),
+			array( __( 'PHP version', 'lab-reflist' ), PHP_VERSION ),
+			array( __( 'WP-Cron', 'lab-reflist' ), $cron ),
+			array( __( 'Contact email used', 'lab-reflist' ), Options::contact_email() ),
 		);
 		echo '<table class="widefat striped labrl-diagnostics"><tbody>';
-		foreach ( $rows as $label => $value ) {
-			printf( '<tr><th scope="row">%1$s</th><td>%2$s</td></tr>', esc_html( $label ), esc_html( (string) $value ) );
+		foreach ( $rows as $row ) {
+			printf( '<tr><th scope="row">%1$s</th><td>%2$s</td></tr>', esc_html( $row[0] ), esc_html( (string) $row[1] ) );
 		}
 		echo '</tbody></table>';
 	}

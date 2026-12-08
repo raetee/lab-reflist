@@ -113,7 +113,7 @@ final class PubMedSource implements SourceInterface {
 
 		// esearch can only sort newest first. For "oldest first", fetch the last $retmax ids instead.
 		if ( SearchOptions::SORT_OLDEST === $options->sort && $total > $retmax ) {
-			$retstart = min( $total - $retmax, self::MAX_IDS - 1 );
+			$retstart  = min( $total - $retmax, self::MAX_IDS - 1 );
 			[ $pmids ] = $this->esearch( $query, $retmax, $sort, $retstart );
 		}
 

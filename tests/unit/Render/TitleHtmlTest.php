@@ -14,15 +14,15 @@ final class TitleHtmlTest extends TestCase {
 	 */
 	public static function titles(): array {
 		return array(
-			'allowed tags kept'           => array( 'Role of <i>DMD</i> in H<sub>2</sub>O', 'Role of <i>DMD</i> in H<sub>2</sub>O' ),
-			'attributes removed'          => array( '<i class="x" onclick="y">Gene</i>', '<i>Gene</i>' ),
-			'other tags removed'          => array( 'A <script>bad()</script> title<br/>', 'A bad() title' ),
+			'allowed tags kept'            => array( 'Role of <i>DMD</i> in H<sub>2</sub>O', 'Role of <i>DMD</i> in H<sub>2</sub>O' ),
+			'attributes removed'           => array( '<i class="x" onclick="y">Gene</i>', '<i>Gene</i>' ),
+			'other tags removed'           => array( 'A <script>bad()</script> title<br/>', 'A bad() title' ),
 			'stray less-than kept as text' => array( 'Effects in 2-<4-Year-Old Boys', 'Effects in 2-&lt;4-Year-Old Boys' ),
 			'ampersand and quotes escaped' => array( 'R&D "quoted"', 'R&amp;D &quot;quoted&quot;' ),
-			'unclosed tag closed'         => array( 'An <i>open tag', 'An <i>open tag</i>' ),
-			'stray closing tag dropped'   => array( 'Text</i> here', 'Text here' ),
-			'misnested tags balanced'     => array( '<b><i>x</b>y</i>', '<b><i>x</i></b>y' ),
-			'upper case tag normalised'   => array( '<I>Gene</I>', '<i>Gene</i>' ),
+			'unclosed tag closed'          => array( 'An <i>open tag', 'An <i>open tag</i>' ),
+			'stray closing tag dropped'    => array( 'Text</i> here', 'Text here' ),
+			'misnested tags balanced'      => array( '<b><i>x</b>y</i>', '<b><i>x</i></b>y' ),
+			'upper case tag normalised'    => array( '<I>Gene</I>', '<i>Gene</i>' ),
 		);
 	}
 

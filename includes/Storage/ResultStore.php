@@ -111,6 +111,7 @@ final class ResultStore {
 			}
 			return $out;
 		};
+
 		$old = $index( $stored );
 		$new = $index( $fresh );
 		return array(

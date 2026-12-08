@@ -137,8 +137,8 @@ final class ListTable {
 	/**
 	 * Row actions: removes "Quick Edit" (it would bypass validation) and adds "Duplicate".
 	 *
-	 * @param array<string, string> $actions Actions.
-	 * @param \WP_Post              $post    Post.
+	 * @param mixed $actions Actions.
+	 * @param mixed $post    Post.
 	 * @return array<string, string>
 	 */
 	public static function row_actions( $actions, $post ): array {
@@ -152,6 +152,7 @@ final class ListTable {
 				admin_url( 'admin-post.php?action=' . self::DUPLICATE . '&post=' . $post->ID ),
 				self::DUPLICATE . '_' . $post->ID
 			);
+
 			$actions['labrl_duplicate'] = sprintf(
 				'<a href="%1$s" aria-label="%2$s">%3$s</a>',
 				esc_url( $url ),

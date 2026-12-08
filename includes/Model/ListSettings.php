@@ -260,7 +260,7 @@ final class ListSettings {
 	 */
 	private static function split( string $pattern, string $text ): array {
 		$parts = preg_split( $pattern, $text );
-		return false === $parts ? array() : array_values( array_filter( array_map( 'trim', $parts ), 'strlen' ) );
+		return false === $parts ? array() : array_values( array_filter( array_map( 'trim', $parts ), static fn( string $part ): bool => '' !== $part ) );
 	}
 
 	/**
@@ -337,14 +337,14 @@ final class ListSettings {
 	/**
 	 * Integer clamped to a range; non-numeric input gives the default.
 	 *
-	 * @param mixed $value   Value.
-	 * @param int   $min     Minimum.
-	 * @param int   $max     Maximum.
-	 * @param int   $default Default.
+	 * @param mixed $value    Value.
+	 * @param int   $min      Minimum.
+	 * @param int   $max      Maximum.
+	 * @param int   $fallback Value for non-numeric input.
 	 */
-	private static function int_between( $value, int $min, int $max, int $default ): int {
+	private static function int_between( $value, int $min, int $max, int $fallback ): int {
 		if ( ! is_numeric( $value ) ) {
-			return $default;
+			return $fallback;
 		}
 		return max( $min, min( $max, (int) $value ) );
 	}

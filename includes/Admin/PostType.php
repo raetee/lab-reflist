@@ -117,9 +117,9 @@ final class PostType {
 	 * Adds the revision comparison row for the list settings ("Settings" diff), so editors can see
 	 * what changed between revisions. Filter: wp_get_revision_ui_diff.
 	 *
-	 * @param array<int, array<string, string>> $fields  Diff rows.
-	 * @param \WP_Post|false|null               $from    Older revision.
-	 * @param \WP_Post                          $to      Newer revision.
+	 * @param mixed               $fields Diff rows.
+	 * @param \WP_Post|false|null $from   Older revision.
+	 * @param \WP_Post            $to     Newer revision.
 	 * @return array<int, array<string, string>>
 	 */
 	public static function revision_diff( $fields, $from, $to ): array {

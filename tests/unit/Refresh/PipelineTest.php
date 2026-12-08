@@ -37,7 +37,17 @@ final class PipelineTest extends TestCase {
 	}
 
 	private static function rec( string $uid, string $date, array $extra = array() ): Record {
-		return new Record( ...array_merge( array( 'uid' => $uid, 'pub_date' => $date, 'year' => (int) substr( $date, 0, 4 ) ), $extra ) );
+		$base = array(
+			'uid'      => $uid,
+			'pub_date' => $date,
+			'year'     => (int) substr( $date, 0, 4 ),
+		);
+		return new Record( ...array_merge( $base, $extra ) );
+	}
+
+	/** Extra fields for a preprint. */
+	private static function preprint( array $extra ): array {
+		return array_merge( $extra, array( 'is_preprint' => true ) );
 	}
 
 	/** @param array<Record> $records */
@@ -82,7 +92,7 @@ final class PipelineTest extends TestCase {
 	}
 
 	public function test_doi_duplicates_keep_the_journal_article(): void {
-		$preprint = self::rec( 'PPR:PPR1', '2020-01-01', array( 'doi' => '10.1/X', 'is_preprint' => true ) );
+		$preprint = self::rec( 'PPR:PPR1', '2020-01-01', self::preprint( array( 'doi' => '10.1/X' ) ) );
 		$article  = self::rec( 'MED:1', '2020-06-01', array( 'doi' => '10.1/x' ) );
 		$result   = Pipeline::process( array( $preprint, $article ), array(), self::settings( array( 'hide_published_preprints' => '' ) ) );
 		$this->assertSame( array( 'MED:1' ), self::uids( $result->records ) );
@@ -91,7 +101,7 @@ final class PipelineTest extends TestCase {
 
 	public function test_preprint_title_match_only_when_hiding_published_preprints(): void {
 		$title    = 'Gene therapy for limb-girdle muscular dystrophy';
-		$preprint = self::rec( 'PPR:PPR1', '2021-01-01', array( 'title' => $title, 'is_preprint' => true ) );
+		$preprint = self::rec( 'PPR:PPR1', '2021-01-01', self::preprint( array( 'title' => $title ) ) );
 		$article  = self::rec( 'MED:1', '2022-02-01', array( 'title' => 'Gene therapy for <i>limb-girdle</i> muscular dystrophy.' ) );
 		$this->assertSame( array( 'MED:1' ), self::uids( Pipeline::process( array( $preprint, $article ), array(), self::settings() )->records ) );
 		$this->assertCount( 2, Pipeline::process( array( $preprint, $article ), array(), self::settings( array( 'hide_published_preprints' => '' ) ) )->records );
@@ -101,7 +111,7 @@ final class PipelineTest extends TestCase {
 	}
 
 	public function test_short_titles_are_not_matched(): void {
-		$preprint = self::rec( 'PPR:PPR1', '2021-01-01', array( 'title' => 'Editorial', 'is_preprint' => true ) );
+		$preprint = self::rec( 'PPR:PPR1', '2021-01-01', self::preprint( array( 'title' => 'Editorial' ) ) );
 		$article  = self::rec( 'MED:1', '2021-02-01', array( 'title' => 'Editorial' ) );
 		$this->assertCount( 2, Pipeline::process( array( $preprint, $article ), array(), self::settings() )->records );
 	}

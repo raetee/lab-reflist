@@ -188,8 +188,13 @@ final class PubMedSourceTest extends TestCase {
 	}
 
 	public function test_date_added_uses_pubmed_default_order(): void {
-		$client = new FakeClient( array( self::fixture( 'pubmed/esearch-no-results.json' ) ) );
-		$this->source( $client )->search( 'q', new SearchOptions( sort: SearchOptions::SORT_ADDED ) );
+		$client = new FakeClient(
+			array(
+				self::fixture( 'pubmed/esearch-lochmuller-h.json' ),
+				self::fixture( 'pubmed/esummary-reference-pmids.json' ),
+			)
+		);
+		$this->source( $client )->search( 'lochmuller h', new SearchOptions( max_results: 11, sort: SearchOptions::SORT_ADDED ) );
 		$this->assertArrayNotHasKey( 'sort', $client->requests[0]['fields'] );
 	}
 

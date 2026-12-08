@@ -36,7 +36,7 @@ final class HelpPage {
 	/**
 	 * Adds the contextual help tabs to the list screens. Hooked to current_screen.
 	 *
-	 * @param \WP_Screen $screen Screen.
+	 * @param mixed $screen Screen.
 	 */
 	public static function help_tabs( $screen ): void {
 		if ( ! $screen instanceof \WP_Screen || PostType::NAME !== $screen->post_type || ! in_array( $screen->base, array( 'post', 'edit' ), true ) ) {

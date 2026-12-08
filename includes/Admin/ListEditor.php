@@ -40,7 +40,7 @@ final class ListEditor {
 	/**
 	 * "Reference list updated." instead of "Post updated." (no "View post" link: lists have no page).
 	 *
-	 * @param array<string, array<int, string>> $messages Messages by post type.
+	 * @param mixed $messages Messages by post type.
 	 * @return array<string, array<int, string>>
 	 */
 	public static function updated_messages( $messages ): array {
@@ -511,7 +511,7 @@ final class ListEditor {
 				's'                      => 'lab_reflist',
 				'post_type'              => 'any',
 				'post_status'            => array( 'publish', 'draft', 'pending', 'private', 'future' ),
-				'posts_per_page'         => 500,
+				'posts_per_page'         => 100,
 				'no_found_rows'          => true,
 				'update_post_meta_cache' => false,
 				'update_post_term_cache' => false,

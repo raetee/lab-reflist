@@ -8,6 +8,14 @@ use LabReflist\Tests\TestCase;
 
 final class AuthorQueryBuilderTest extends TestCase {
 
+	/** @return array<string, string> */
+	private static function smith_j(): array {
+		return array(
+			'surname'  => 'Smith',
+			'initials' => 'J',
+		);
+	}
+
 	public function test_europe_pmc_full_shape(): void {
 		$out = AuthorQueryBuilder::build(
 			'europepmc',
@@ -47,12 +55,12 @@ final class AuthorQueryBuilderTest extends TestCase {
 	}
 
 	public function test_name_only_and_orcid_only(): void {
-		$this->assertSame( 'AUTH:"Smith J"', AuthorQueryBuilder::build( 'europepmc', array( 'surname' => 'Smith', 'initials' => 'J' ) )['query'] );
+		$this->assertSame( 'AUTH:"Smith J"', AuthorQueryBuilder::build( 'europepmc', self::smith_j() )['query'] );
 		$this->assertSame( '0000-0002-1825-0097[auid]', AuthorQueryBuilder::build( 'pubmed', array( 'orcid' => '0000-0002-1825-0097' ) )['query'] );
 	}
 
 	public function test_invalid_orcid_is_left_out_with_warning(): void {
-		$out = AuthorQueryBuilder::build( 'europepmc', array( 'surname' => 'Smith', 'initials' => 'J', 'orcid' => '0000-0002-1825-0098' ) );
+		$out = AuthorQueryBuilder::build( 'europepmc', array_merge( self::smith_j(), array( 'orcid' => '0000-0002-1825-0098' ) ) );
 		$this->assertSame( 'AUTH:"Smith J"', $out['query'] );
 		$this->assertCount( 1, $out['warnings'] );
 	}
@@ -68,12 +76,12 @@ final class AuthorQueryBuilderTest extends TestCase {
 	}
 
 	public function test_quotes_and_brackets_cannot_break_the_query(): void {
-		$out = AuthorQueryBuilder::build( 'pubmed', array( 'surname' => 'Smith" OR x[au', 'initials' => 'J' ) );
+		$out = AuthorQueryBuilder::build( 'pubmed', array_merge( self::smith_j(), array( 'surname' => 'Smith" OR x[au' ) ) );
 		$this->assertSame( '"Smith OR x au J"[au]', $out['query'] );
 	}
 
 	public function test_bad_start_year_is_ignored(): void {
-		$this->assertNull( AuthorQueryBuilder::build( 'pubmed', array( 'surname' => 'S', 'start_year' => '99' ) )['year_from'] );
+		$this->assertNull( AuthorQueryBuilder::build( 'pubmed', array_merge( self::smith_j(), array( 'start_year' => '99' ) ) )['year_from'] );
 	}
 
 	public function test_orcid_checksum(): void {

@@ -84,7 +84,7 @@ final class EuropePmcSource implements SourceInterface {
 			SearchOptions::SORT_ADDED  => 'FIRST_IDATE_D desc',
 			default                    => 'P_PDATE_D desc',
 		};
-		$max   = max( 1, $options->max_results );
+		$max = max( 1, $options->max_results );
 
 		[ $records, $total ] = $this->fetch_all( $query, 'lite', $sort, $max );
 
