@@ -102,7 +102,7 @@ final class ListsController {
 				)
 			);
 
-			$all  = array_merge( $all, array_filter( $posts, static fn( $post ): bool => $post instanceof \WP_Post ) );
+			$all  = array_merge( $all, $posts );
 			$full = 100 === count( $posts );
 			++$page;
 		} while ( $full && $page <= 50 );
