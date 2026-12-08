@@ -1,0 +1,9 @@
+/vendor/
+/node_modules/
+/build/
+*.zip
+.phpunit.result.cache
+.phpunit.cache/
+.env
+.DS_Store
+Thumbs.db
