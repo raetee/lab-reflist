@@ -70,6 +70,7 @@ final class RunnerTest extends TestCase {
 			'state'        => 'error',
 			'next_attempt' => $now + 600,
 		);
+
 		$this->wp->meta[2][ ListSettings::META_KEY ]['query'] = 'edited';
 		$this->assertSame( array(), Runner::due_lists( $now ) );
 		$this->assertSame( array( 2 ), Runner::due_lists( $now + 600 ) );

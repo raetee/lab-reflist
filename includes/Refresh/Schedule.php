@@ -30,11 +30,11 @@ final class Schedule {
 	/**
 	 * Refresh interval in seconds.
 	 *
-	 * @param string $refresh List setting ('inherit', '6h', …).
-	 * @param string $default Site default interval.
+	 * @param string $refresh      List setting ('inherit', '6h', …).
+	 * @param string $site_default Site default interval.
 	 */
-	public static function interval( string $refresh, string $default ): int {
-		$key = 'inherit' === $refresh ? $default : $refresh;
+	public static function interval( string $refresh, string $site_default ): int {
+		$key = 'inherit' === $refresh ? $site_default : $refresh;
 		return self::INTERVALS[ $key ] ?? self::INTERVALS['daily'];
 	}
 

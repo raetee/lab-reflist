@@ -41,7 +41,7 @@ final class RefresherTest extends TestCase {
 		);
 	}
 
-	private static function result( string ...$uids ): SearchResult {
+	private static function answer( string ...$uids ): SearchResult {
 		$records = array_map(
 			static fn( string $uid ): Record => new Record( uid: $uid, title: 'Title ' . $uid, year: 2024, pub_date: '2024-01-01' ),
 			$uids
@@ -62,12 +62,12 @@ final class RefresherTest extends TestCase {
 
 	/** Runs a successful refresh first, so the list has good stored results. */
 	private function store_good_results(): void {
-		$result = Refresher::refresh( self::LIST_ID, 'manual', self::registry( new StubSource( self::result( 'MED:1', 'MED:2' ) ) ) );
+		$result = Refresher::refresh( self::LIST_ID, 'manual', self::registry( new StubSource( self::answer( 'MED:1', 'MED:2' ) ) ) );
 		$this->assertSame( 'ok', $result['state'] );
 	}
 
 	public function test_success_saves_results_meta_and_status(): void {
-		$result = Refresher::refresh( self::LIST_ID, 'manual', self::registry( new StubSource( self::result( 'MED:1', 'MED:2' ) ) ) );
+		$result = Refresher::refresh( self::LIST_ID, 'manual', self::registry( new StubSource( self::answer( 'MED:1', 'MED:2' ) ) ) );
 
 		$this->assertSame( 'ok', $result['state'] );
 		$this->assertSame( 2, $result['count'] );
@@ -154,7 +154,7 @@ final class RefresherTest extends TestCase {
 	public function test_empty_query_fails_without_searching(): void {
 		$this->wp->meta[ self::LIST_ID ][ ListSettings::META_KEY ]['query'] = '  ';
 
-		$source = new StubSource( self::result( 'MED:1' ) );
+		$source = new StubSource( self::answer( 'MED:1' ) );
 		$result = Refresher::refresh( self::LIST_ID, 'manual', self::registry( $source ) );
 		$this->assertSame( 'error', $result['state'] );
 		$this->assertSame( 0, $source->searches );
@@ -164,7 +164,7 @@ final class RefresherTest extends TestCase {
 	public function test_busy_when_locked(): void {
 		$this->wp->options[ 'labrl_lock_list_' . self::LIST_ID ] = time() + 600;
 
-		$source = new StubSource( self::result( 'MED:1' ) );
+		$source = new StubSource( self::answer( 'MED:1' ) );
 		$result = Refresher::refresh( self::LIST_ID, 'manual', self::registry( $source ) );
 		$this->assertSame( 'busy', $result['state'] );
 		$this->assertSame( 0, $source->searches );
@@ -173,7 +173,7 @@ final class RefresherTest extends TestCase {
 
 	public function test_stale_lock_is_taken_over(): void {
 		$this->wp->options[ 'labrl_lock_list_' . self::LIST_ID ] = time() - 1;
-		$result = Refresher::refresh( self::LIST_ID, 'manual', self::registry( new StubSource( self::result( 'MED:1' ) ) ) );
+		$result = Refresher::refresh( self::LIST_ID, 'manual', self::registry( new StubSource( self::answer( 'MED:1' ) ) ) );
 		$this->assertSame( 'ok', $result['state'] );
 	}
 

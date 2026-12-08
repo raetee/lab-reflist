@@ -50,11 +50,10 @@ final class Shortcode {
 	public static function find( string $slug ): ?\WP_Post {
 		$posts = get_posts(
 			array(
-				'post_type'        => PostType::NAME,
-				'name'             => $slug,
-				'post_status'      => 'publish',
-				'numberposts'      => 1,
-				'suppress_filters' => true,
+				'post_type'   => PostType::NAME,
+				'name'        => $slug,
+				'post_status' => 'publish',
+				'numberposts' => 1,
 			)
 		);
 		$post  = $posts[0] ?? null;

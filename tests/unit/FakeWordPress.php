@@ -27,7 +27,7 @@ final class FakeWordPress {
 	 */
 	public function install(): void {
 		Functions\when( 'get_post_meta' )->alias(
-			fn( $id, $key = '', $single = false ) => $this->meta[ (int) $id ][ $key ] ?? ''
+			fn( $id, $key = '' ) => $this->meta[ (int) $id ][ $key ] ?? ''
 		);
 		Functions\when( 'update_post_meta' )->alias(
 			function ( $id, $key, $value ): bool {

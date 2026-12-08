@@ -19,3 +19,4 @@
 /phpstan.neon.dist
 /phpunit.xml.dist
 /blueprint.json
+/.claude

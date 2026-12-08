@@ -194,10 +194,12 @@ final class SettingsPage {
 	private static function diagnostics(): void {
 		$format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
 		$when   = static fn( $time ): string => is_numeric( $time ) && $time > 0 ? (string) wp_date( $format, (int) $time ) : __( 'Never', 'lab-reflist' );
-		$cron   = ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON )
+
+		$cron = ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON )
 			? __( 'Disabled (DISABLE_WP_CRON). Lists refresh only if a server cron job calls wp-cron.php.', 'lab-reflist' )
 			: __( 'Enabled', 'lab-reflist' );
-		$rows   = array(
+
+		$rows = array(
 			array( __( 'Plugin version', 'lab-reflist' ), LABRL_VERSION ),
 			array( __( 'WordPress version', 'lab-reflist' ), get_bloginfo( 'version' ) ),
 			array( __( 'PHP version', 'lab-reflist' ), PHP_VERSION ),

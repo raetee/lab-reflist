@@ -113,20 +113,9 @@ final class Runner {
 	 * @return array<int>
 	 */
 	public static function due_lists( int $now ): array {
-		$ids     = get_posts(
-			array(
-				'post_type'   => PostType::NAME,
-				'post_status' => 'publish',
-				'fields'      => 'ids',
-				'numberposts' => 500,
-				'orderby'     => 'ID',
-				'order'       => 'ASC',
-			)
-		);
 		$default = (string) Options::get( 'default_refresh' );
 		$due     = array();
-		foreach ( $ids as $id ) {
-			$id       = (int) $id;
+		foreach ( self::published_ids() as $id ) {
 			$settings = PostType::settings( $id );
 			$next     = Schedule::next_due(
 				ResultStore::meta( $id ),
@@ -140,6 +129,34 @@ final class Runner {
 		}
 		asort( $due );
 		return array_keys( $due );
+	}
+
+	/**
+	 * Ids of all published lists, fetched 100 at a time.
+	 *
+	 * @return array<int>
+	 */
+	private static function published_ids(): array {
+		$all  = array();
+		$page = 1;
+		do {
+			$ids = get_posts(
+				array(
+					'post_type'   => PostType::NAME,
+					'post_status' => 'publish',
+					'fields'      => 'ids',
+					'numberposts' => 100,
+					'paged'       => $page,
+					'orderby'     => 'ID',
+					'order'       => 'ASC',
+				)
+			);
+
+			$all   = array_merge( $all, array_map( 'intval', $ids ) );
+			$full  = 100 === count( $ids );
+			$page += 1;
+		} while ( $full && $page <= 50 );
+		return $all;
 	}
 
 	/**

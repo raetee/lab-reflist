@@ -94,11 +94,20 @@ final class ShortcodeAtts {
 	 * @return array{0: int, 1: int}|null
 	 */
 	private static function years( ?string $value ): ?array {
-		if ( null === $value || ! preg_match( '/^(\d{4})?\s*(-?)\s*(\d{4})?$/', $value, $m ) || ( '' === ( $m[1] ?? '' ) && '' === ( $m[3] ?? '' ) ) ) {
+		if ( null === $value || ! preg_match( '/^(\d{4})?\s*(-?)\s*(\d{4})?$/', $value, $m ) ) {
 			return null;
 		}
-		$from = '' !== $m[1] ? (int) $m[1] : 0;
-		$to   = isset( $m[3] ) && '' !== $m[3] ? (int) $m[3] : ( '' === ( $m[2] ?? '' ) ? $from : 9999 );
+		$first  = $m[1];
+		$dash   = $m[2];
+		$second = $m[3] ?? '';
+		if ( '' === $first && '' === $second ) {
+			return null;
+		}
+		$from = '' === $first ? 0 : (int) $first;
+		$to   = (int) $second;
+		if ( '' === $second ) {
+			$to = '' === $dash ? $from : 9999;
+		}
 		return $from <= $to ? array( $from, $to ) : array( $to, $from );
 	}
 }

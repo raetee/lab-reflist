@@ -59,25 +59,25 @@ final class Renderer {
 	/**
 	 * HTML for a list.
 	 *
-	 * @param \WP_Post             $list      List post.
+	 * @param \WP_Post             $list_post List post.
 	 * @param array<string, mixed> $overrides Display overrides.
 	 */
-	public static function render( \WP_Post $list, array $overrides = array() ): string {
-		if ( ! ResultStore::has_results( $list->ID ) ) {
-			Runner::schedule_single( $list->ID );
+	public static function render( \WP_Post $list_post, array $overrides = array() ): string {
+		if ( ! ResultStore::has_results( $list_post->ID ) ) {
+			Runner::schedule_single( $list_post->ID );
 			if ( current_user_can( Activator::CAP ) ) {
 				return '<p class="labrl-notice">' . esc_html__( 'This reference list has not been fetched yet. A refresh has been scheduled; reload the page in a minute or two. (Only list editors see this message.)', 'lab-reflist' ) . '</p>';
 			}
 			return '<!-- lab-reflist: no results yet -->';
 		}
 
-		$display = self::display_options( PostType::settings( $list->ID ), $overrides );
+		$display = self::display_options( PostType::settings( $list_post->ID ), $overrides );
 		self::enqueue_style();
 
-		$key  = HtmlCache::key( $list->ID, $display );
+		$key  = HtmlCache::key( $list_post->ID, $display );
 		$html = HtmlCache::get( $key );
 		if ( null === $html ) {
-			$html = self::build( $list, $display );
+			$html = self::build( $list_post, $display );
 			HtmlCache::set( $key, $html );
 		}
 		return $html;
@@ -86,31 +86,31 @@ final class Renderer {
 	/**
 	 * Builds the HTML (no cache).
 	 *
-	 * @param \WP_Post             $list    List post.
-	 * @param array<string, mixed> $display Display options.
+	 * @param \WP_Post             $list_post List post.
+	 * @param array<string, mixed> $display   Display options.
 	 */
-	public static function build( \WP_Post $list, array $display ): string {
-		$records   = self::select( ResultStore::records( $list->ID ), $display );
+	public static function build( \WP_Post $list_post, array $display ): string {
+		$records   = self::select( ResultStore::records( $list_post->ID ), $display );
 		$formatter = new CitationFormatter( $display, new AuthorHighlighter( (array) $display['highlight'] ) );
 
 		$items = array();
 		foreach ( $records as $record ) {
-			$filtered = apply_filters( 'labrl_record', $record, $list );
+			$filtered = apply_filters( 'labrl_record', $record, $list_post );
 			$record   = $filtered instanceof Record ? $filtered : $record;
 			$items[]  = array(
 				'year' => $record->year,
-				'html' => (string) apply_filters( 'labrl_reference_html', $formatter->format( $record ), $record, $list ),
+				'html' => (string) apply_filters( 'labrl_reference_html', $formatter->format( $record ), $record, $list_post ),
 			);
 		}
 
 		$initial = (int) $display['initial_show'];
 		$split   = $initial > 0 && count( $items ) > $initial ? $initial : count( $items );
 		$group   = ! empty( $display['group_by_year'] );
-		$meta    = ResultStore::meta( $list->ID );
+		$meta    = ResultStore::meta( $list_post->ID );
 
 		$args = array(
-			'list_id'     => $list->ID,
-			'slug'        => $list->post_name,
+			'list_id'     => $list_post->ID,
+			'slug'        => $list_post->post_name,
 			'layout'      => (string) $display['layout'],
 			'total'       => count( $items ),
 			'visible'     => self::groups( array_slice( $items, 0, $split ), $group, 1 ),
