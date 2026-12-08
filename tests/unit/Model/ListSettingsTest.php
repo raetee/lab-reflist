@@ -121,4 +121,35 @@ final class ListSettingsTest extends TestCase {
 		$this->assertSame( array( 'Lochmüller H', 'Lochmuller H' ), $s->highlight_names() );
 		$this->assertSame( array( 'letter', 'news', 'clinical trial protocol' ), array_keys( $s->excluded_type_names() ) );
 	}
+
+	public function test_fetch_hash_changes_with_search_settings_only(): void {
+		Functions\when( 'wp_json_encode' )->alias( static fn( $data ) => json_encode( $data ) );
+		$base = array(
+			'query'  => 'AUTH:"Smith J"',
+			'layout' => 'ol',
+		);
+		$hash = ListSettings::from_stored( $base, 1000 )->fetch_hash();
+
+		$this->assertSame( $hash, ListSettings::from_stored( $base, 1000 )->fetch_hash() );
+		$display_only = array(
+			'layout'    => 'ul',
+			'highlight' => 'Smith J',
+			'refresh'   => 'weekly',
+		);
+		$this->assertSame(
+			$hash,
+			ListSettings::from_stored( array_merge( $base, $display_only ), 1000 )->fetch_hash(),
+			'Display and schedule settings do not need a new fetch'
+		);
+		foreach ( array(
+			'query'       => 'AUTH:"Jones K"',
+			'source'      => 'pubmed',
+			'year_from'   => 2020,
+			'max_results' => 10,
+			'sort'        => SearchOptions::SORT_OLDEST,
+			'include_ids' => 'PMID:123',
+		) as $key => $value ) {
+			$this->assertNotSame( $hash, ListSettings::from_stored( array_merge( $base, array( $key => $value ) ), 1000 )->fetch_hash(), $key );
+		}
+	}
 }

@@ -202,6 +202,15 @@ final class ListSettings {
 	}
 
 	/**
+	 * Fingerprint of the settings that change which records are fetched (not how they are shown).
+	 * Stored with the results, so a list edited since its last refresh is known to need one.
+	 */
+	public function fetch_hash(): string {
+		$keys = array( 'source', 'query', 'year_from', 'year_to', 'include_preprints', 'hide_published_preprints', 'exclude_types', 'exclude_types_other', 'max_results', 'sort', 'exclude_ids', 'include_ids' );
+		return md5( (string) wp_json_encode( array_intersect_key( $this->values, array_flip( $keys ) ) ) );
+	}
+
+	/**
 	 * Options for SourceInterface::search().
 	 */
 	public function search_options(): SearchOptions {
