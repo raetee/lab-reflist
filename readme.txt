@@ -12,9 +12,30 @@ Show lists of scientific references on your site, each generated from a saved Eu
 
 == Description ==
 
-Lab Reflist shows publication lists for research groups. Each list comes from a saved literature search (a Boolean query) in Europe PMC or PubMed, refined with lists of papers to always include or exclude. Results are fetched in the background and cached, so visitors never wait for an external service.
+Lab Reflist shows publication lists for research groups: a lab's papers, one scientist's papers, or papers on a topic. Each list comes from a saved literature search (a Boolean query) in Europe PMC or PubMed. Results are fetched in the background and stored, so visitors never wait for, or depend on, an external service.
 
-This is an early development version (0.1.0). Lists are managed under Reference Lists in the admin menu and shown on a page with the shortcode [lab_reflist list="your-list-slug"]. A list can have several named views (for example a short one for the home page), each with its own shortcode: [lab_reflist list="your-list-slug" view="home-page"]. Administrators can also define shared views in Settings that every list can use, such as a short sidebar list for each scientist. The block editor block comes in a later version.
+**Lists**
+
+* Choose Europe PMC (includes preprints) or PubMed for each list, and enter a query in that database's own syntax.
+* "Build an author query" drafts a query from a name, name variants, ORCID iD and affiliation keywords. The Help page explains author searches with examples for both databases.
+* "Test query" previews the results before you save, with a one-click "Exclude" for papers by a namesake.
+* "Always exclude" and "Always include" boxes take PMIDs, PMCIDs, DOIs and preprint ids.
+* Optional year range, preprint handling (hide preprints that have since been published), publication types to leave out, sort order and maximum number of results.
+
+**Display**
+
+* Citations in NLM/Vancouver style, with DOI, Europe PMC and PubMed links.
+* Your group's names in bold, year headings, numbered or bulleted lists, and a "Show all" button for long lists. No JavaScript on your pages.
+* **Views**: one list can look different on different pages, for example the full list on a publications page and the five most recent papers on the home page. Each view has its own shortcode.
+* **Shared views**: define a view once (for example a short "Sidebar" view) and use it with every list, such as on each scientist's profile page.
+* A "Reference list" block for the block editor, and the `[lab_reflist list="team"]` shortcode for the classic editor and page builders.
+* Themes can override the template and the small stylesheet.
+
+**Reliable and light**
+
+* A page view never contacts Europe PMC or PubMed. Lists are shown from stored results and cached HTML.
+* A failed refresh never replaces good results: the last good list stays on the page and the plugin tries again later.
+* Lists refresh in the background on a schedule you choose, straight after saving, or when you click "Refresh now".
 
 = Background refreshes and WP-Cron =
 
@@ -36,7 +57,65 @@ This plugin connects to the literature database chosen for each list. It sends n
 * Disclaimer and usage policies: https://pubmed.ncbi.nlm.nih.gov/disclaimer/ and https://www.nlm.nih.gov/web_policies.html
 * Privacy policy: https://www.nlm.nih.gov/privacy.html
 
+== Installation ==
+
+1. Install and activate the plugin from Plugins → Add New, or upload the `lab-reflist` folder to `/wp-content/plugins/`.
+2. Go to Reference Lists → Settings. Check the contact email (sent to the databases so they can reach you about a problem). If you use PubMed a lot, add a free NCBI API key.
+3. Go to Reference Lists → Add New. Give the list a name, choose the database and enter a query, or use "Build an author query". Click "Test query" to check the results, exclude any wrong papers, and publish.
+4. Copy the shortcode from the list, or add a "Reference list" block to a page and choose the list.
+
+== Frequently Asked Questions ==
+
+= How do I write a good query for one scientist? =
+
+Start with "Build an author query" on the list's edit screen, then click "Test query". Reference Lists → Help explains name searches, ORCID iDs, affiliations and topic keywords, with examples for both databases. Use "Always exclude" for the few papers by a namesake that a query cannot separate.
+
+= A paper I expected is missing. Why? =
+
+Check, in this order: the list's "Always exclude" box; the excluded publication types and preprint settings; the year range; and the Refresh box, which says when the database found more papers than "Maximum results" keeps. The sort order decides which papers are kept when there are more: "Publication date, newest first" keeps the most recent. A very new paper may also not be in the database yet.
+
+= Can a list look different on different pages? =
+
+Yes. Add views on the list's edit screen (Display → Other views), each with its own shortcode, for example `[lab_reflist list="team" view="home-page"]`. For a view you want on many lists, such as a short sidebar list on every profile page, add a shared view in Reference Lists → Settings.
+
+= Will it slow down my site? =
+
+No. Page views read the stored results and a cached copy of the HTML; they never contact Europe PMC or PubMed. The stylesheet is a few hundred bytes and is only loaded on pages that show a list. There is no JavaScript on your pages.
+
+= What happens if Europe PMC or PubMed is unavailable? =
+
+Your pages keep showing the last good results. The list's edit screen and the Settings page show the error, and the plugin tries again later.
+
+= Does it work with page builders? =
+
+Yes. Paste the shortcode into a text or HTML module (for example in Beaver Builder). In the block editor, use the "Reference list" block.
+
+= Can my theme change how lists look? =
+
+Yes. Copy `templates/list.php` from the plugin to `your-theme/lab-reflist/list.php` and edit it there. You can switch off the plugin's stylesheet in Settings and style the `labrl-` classes yourself. Developers can also use the `labrl_record` and `labrl_reference_html` filters.
+
+= Who can manage lists? =
+
+Administrators and Editors. Only Administrators can change the Settings page, including shared views.
+
+= What happens to my lists if I delete the plugin? =
+
+They are kept, so you can reinstall without losing anything. To remove all lists and settings when the plugin is deleted, tick "Delete all lists and settings when the plugin is deleted" in Settings first.
+
+== Screenshots ==
+
+1. A publication list on a page, with year headings and the group's names in bold.
+2. The list edit screen: database, query, "Build an author query" and "Test query".
+3. Display settings: the default view, other views and shared views, each with its shortcode.
+4. The "Reference list" block, with the list and view pickers in the sidebar.
+5. Settings: connection, display defaults, shared views and diagnostics.
+
 == Changelog ==
 
 = 0.1.0 =
-* Development version: reference lists with Europe PMC and PubMed sources, background refresh, [lab_reflist] shortcode, named views.
+* First version: reference lists from Europe PMC and PubMed searches, query helper and preview, manual include/exclude, background refresh, views and shared views, shortcode and block.
+
+== Upgrade Notice ==
+
+= 0.1.0 =
+First version.

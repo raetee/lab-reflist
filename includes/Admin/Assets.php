@@ -25,6 +25,6 @@ final class Assets {
 		$url = plugin_dir_url( LABRL_FILE ) . 'assets/';
 		wp_enqueue_style( 'labrl-admin', $url . 'css/admin.css', array(), LABRL_VERSION );
 		wp_enqueue_script( 'labrl-admin', $url . 'js/admin.js', array( 'wp-api-fetch', 'wp-i18n' ), LABRL_VERSION, array( 'in_footer' => true ) );
-		wp_set_script_translations( 'labrl-admin', 'lab-reflist' );
+		wp_set_script_translations( 'labrl-admin', 'lab-reflist', LABRL_DIR . 'languages' );
 	}
 }

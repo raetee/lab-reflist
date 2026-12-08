@@ -59,6 +59,30 @@ jobs:
       - run: composer install --no-progress --prefer-dist
       - run: vendor/bin/phpunit
 
+  translations:
+    name: Translation template (.pot)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: wp-cli
+          coverage: none
+      - name: Build the plugin folder as it will ship
+        run: |
+          mkdir -p build/lab-reflist
+          rsync -a --exclude-from=.distignore ./ build/lab-reflist/
+      - name: Generate languages/lab-reflist.pot (fails on warnings, e.g. a missing translators comment)
+        run: |
+          wp i18n make-pot build/lab-reflist build/lab-reflist.pot --slug=lab-reflist --domain=lab-reflist 2>&1 | tee make-pot.log
+          if grep -qi 'warning' make-pot.log; then exit 1; fi
+          grep -c '^msgid ' build/lab-reflist.pot
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lab-reflist-pot
+          path: build/lab-reflist.pot
+
   plugin-check:
     name: WordPress Plugin Check
     runs-on: ubuntu-latest
