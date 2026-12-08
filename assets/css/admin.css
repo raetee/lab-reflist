@@ -1,0 +1,36 @@
+/* Lab Reflist admin screens. */
+.labrl-field { margin: 0 0 1.25em; }
+.labrl-field > label,
+.labrl-label,
+.labrl-field legend { display: block; font-weight: 600; margin-bottom: 0.3em; }
+.labrl-field .description { margin-top: 0.3em; }
+.labrl-inline > span { display: inline-block; margin-right: 1.5em; vertical-align: top; }
+.labrl-inline > span > label { display: block; font-weight: 600; margin-bottom: 0.3em; }
+.labrl-columns { columns: 2 16em; margin-bottom: 0.75em; }
+.labrl-columns label,
+.labrl-check { display: block; margin: 0 0 0.4em; break-inside: avoid; }
+.labrl-columns-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(18em, 1fr)); gap: 0 1.5em; }
+.labrl-query { font-family: Consolas, Monaco, monospace; font-size: 13px; }
+.labrl-warning { color: #8a4b00; font-weight: 600; }
+.labrl-helper { border: 1px solid #c3c4c7; border-radius: 4px; padding: 0.5em 1em; margin: 0 0 1.25em; background: #f6f7f7; }
+.labrl-helper summary { cursor: pointer; font-weight: 600; padding: 0.25em 0; }
+.labrl-helper__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16em, 1fr)); gap: 0 1.5em; }
+.labrl-shortcode code { user-select: all; }
+.labrl-badge { display: inline-block; padding: 0 0.5em; border-radius: 3px; background: #f0f0f1; border: 1px solid #c3c4c7; font-size: 12px; }
+.labrl-badge--ok { background: #edfaef; border-color: #68de7c; }
+.labrl-badge--error { background: #fcf0f1; border-color: #f86368; }
+.labrl-error-text { color: #b32d2e; }
+.labrl-status dt { font-weight: 600; }
+.labrl-status dd { margin: 0 0 0.6em; }
+.labrl-preview .notice { margin: 0.5em 0; }
+.labrl-summary { font-weight: 600; }
+.labrl-preview__list li { margin-bottom: 0.6em; }
+.labrl-preview__item.is-excluded > span { text-decoration: line-through; opacity: 0.6; }
+.labrl-ref__label,
+.labrl-ref__oa,
+.labrl-ref__cited { font-size: 0.9em; font-style: italic; }
+.labrl-examples { max-width: 70em; margin: 0.5em 0 1.5em; }
+.labrl-examples code { white-space: normal; word-break: break-word; }
+.labrl-box { background: #fff; border: 1px solid #c3c4c7; padding: 1em; max-width: 60em; }
+.labrl-diagnostics { max-width: 60em; }
+.labrl-diagnostics th { width: 14em; }

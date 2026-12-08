@@ -35,4 +35,5 @@ define( 'LABRL_DIR', plugin_dir_path( __FILE__ ) );
 require_once LABRL_DIR . 'includes/Autoloader.php';
 \LabReflist\Autoloader::register( 'LabReflist\\', LABRL_DIR . 'includes/' );
 
+register_activation_hook( __FILE__, array( \LabReflist\Activator::class, 'activate' ) );
 add_action( 'plugins_loaded', array( \LabReflist\Plugin::class, 'boot' ) );
