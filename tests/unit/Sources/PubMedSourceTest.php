@@ -106,6 +106,29 @@ final class PubMedSourceTest extends TestCase {
 		$result = $this->source( $client )->search( 'zzyzxqwv q[au]', new SearchOptions() );
 		$this->assertStringContainsString( 'PubMed could not find these terms and ignored them', $result->warnings[0] );
 		$this->assertStringContainsString( 'zzyzxqwv', $result->warnings[0] );
+		$this->assertTrue( $result->unreliable, 'Ignored terms mark the result as unreliable' );
+	}
+
+	public function test_complete_search_is_reliable(): void {
+		$client = new FakeClient(
+			array(
+				self::fixture( 'pubmed/esearch-lochmuller-h.json' ),
+				self::fixture( 'pubmed/esummary-reference-pmids.json' ),
+			)
+		);
+		$this->assertFalse( $this->source( $client )->search( 'lochmuller h', new SearchOptions( max_results: 11 ) )->unreliable );
+	}
+
+	public function test_terms_not_found_reads_both_lists(): void {
+		$result = array(
+			'errorlist'   => array( 'phrasesnotfound' => array( 'zzyzx', ' ' ) ),
+			'warninglist' => array(
+				'quotedphrasesnotfound' => array( '"no such phrase"', 'zzyzx' ),
+				'phrasesnotfound'       => 'not a list',
+			),
+		);
+		$this->assertSame( array( 'zzyzx', '"no such phrase"' ), PubMedSource::terms_not_found( $result ) );
+		$this->assertSame( array(), PubMedSource::terms_not_found( array() ) );
 	}
 
 	public function test_esearch_error_becomes_source_error(): void {

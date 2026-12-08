@@ -109,7 +109,7 @@ final class PubMedSource implements SourceInterface {
 		// "Date added" is PubMed's default order ("most recent"); otherwise sort by publication date.
 		$sort = SearchOptions::SORT_ADDED === $options->sort ? '' : 'pub_date';
 
-		[ $pmids, $total, $warnings ] = $this->esearch( $query, $retmax, $sort );
+		[ $pmids, $total, $warnings, $unreliable ] = $this->esearch( $query, $retmax, $sort );
 
 		// esearch can only sort newest first. For "oldest first", fetch the last $retmax ids instead.
 		if ( SearchOptions::SORT_OLDEST === $options->sort && $total > $retmax ) {
@@ -127,7 +127,7 @@ final class PubMedSource implements SourceInterface {
 			$records = array_reverse( $records );
 		}
 
-		return new SearchResult( $records, $total, $query, array_merge( $warnings, $summary_warnings ) );
+		return new SearchResult( $records, $total, $query, array_merge( $warnings, $summary_warnings ), $unreliable );
 	}
 
 	/**
@@ -195,7 +195,8 @@ final class PubMedSource implements SourceInterface {
 	 * @param int    $retmax   Maximum ids.
 	 * @param string $sort     "pub_date", or "" for PubMed's default (most recently added first).
 	 * @param int    $retstart Offset of the first id.
-	 * @return array{0: array<string>, 1: int, 2: array<string>} PMIDs (newest first), total count, warnings.
+	 * @return array{0: array<string>, 1: int, 2: array<string>, 3: bool} PMIDs (newest first), total count,
+	 *                                                            warnings, and whether terms were ignored.
 	 * @throws SourceError On an API error or malformed response.
 	 */
 	private function esearch( string $term, int $retmax, string $sort = 'pub_date', int $retstart = 0 ): array {
@@ -228,7 +229,27 @@ final class PubMedSource implements SourceInterface {
 			array_values( array_map( 'strval', array_filter( $result['idlist'], 'is_scalar' ) ) ),
 			(int) $result['count'],
 			self::search_warnings( $result ),
+			array() !== self::terms_not_found( $result ),
 		);
+	}
+
+	/**
+	 * Terms PubMed could not find and silently left out of the search.
+	 *
+	 * @param array<string, mixed> $result esearchresult object.
+	 * @return array<string>
+	 */
+	public static function terms_not_found( array $result ): array {
+		$not_found = array();
+		foreach ( array( 'errorlist', 'warninglist' ) as $list_key ) {
+			foreach ( array( 'phrasesnotfound', 'quotedphrasesnotfound' ) as $key ) {
+				$items = $result[ $list_key ][ $key ] ?? array();
+				if ( is_array( $items ) ) {
+					$not_found = array_merge( $not_found, array_filter( $items, 'is_string' ) );
+				}
+			}
+		}
+		return array_values( array_unique( array_filter( array_map( 'trim', $not_found ) ) ) );
 	}
 
 	/**
@@ -240,16 +261,7 @@ final class PubMedSource implements SourceInterface {
 	 */
 	public static function search_warnings( array $result ): array {
 		$warnings  = array();
-		$not_found = array();
-		foreach ( array( 'errorlist', 'warninglist' ) as $list_key ) {
-			foreach ( array( 'phrasesnotfound', 'quotedphrasesnotfound' ) as $key ) {
-				$items = $result[ $list_key ][ $key ] ?? array();
-				if ( is_array( $items ) ) {
-					$not_found = array_merge( $not_found, array_filter( $items, 'is_string' ) );
-				}
-			}
-		}
-		$not_found = array_values( array_unique( array_filter( array_map( 'trim', $not_found ) ) ) );
+		$not_found = self::terms_not_found( $result );
 		if ( array() !== $not_found ) {
 			$warnings[] = sprintf(
 				/* translators: %s: comma-separated search terms. */

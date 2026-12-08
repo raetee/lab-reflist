@@ -25,6 +25,7 @@ final class FetchOutcome {
 	 * @param string             $web_url    The same search on the database website.
 	 * @param array<string>      $warnings   Warnings for editors.
 	 * @param array<string, int> $stats      Pipeline counts.
+	 * @param bool               $unreliable See SearchResult::$unreliable.
 	 */
 	public function __construct(
 		public readonly array $records,
@@ -33,5 +34,6 @@ final class FetchOutcome {
 		public readonly string $web_url,
 		public readonly array $warnings,
 		public readonly array $stats,
+		public readonly bool $unreliable = false,
 	) {}
 }

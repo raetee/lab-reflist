@@ -46,7 +46,8 @@ final class Fetcher {
 			$main->query_sent,
 			$source->build_web_search_url( $main->query_sent ),
 			array_values( array_unique( $warnings ) ),
-			$result->stats
+			$result->stats,
+			$main->unreliable
 		);
 	}
 }
