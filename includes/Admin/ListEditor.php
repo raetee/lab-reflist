@@ -10,8 +10,11 @@ declare(strict_types=1);
 namespace LabReflist\Admin;
 
 use LabReflist\Activator;
+use LabReflist\Cache\HtmlCache;
+use LabReflist\Cron\Runner;
 use LabReflist\Model\ListSettings;
 use LabReflist\Model\SearchOptions;
+use LabReflist\Refresh\Schedule;
 use LabReflist\Storage\ResultStore;
 use LabReflist\Support\Options;
 use LabReflist\Support\PubTypes;
@@ -384,32 +387,74 @@ final class ListEditor {
 				<?php endforeach; ?>
 			</select>
 		</div>
+		<div id="labrl-status-panel">
+			<?php echo self::status_panel_html( $post->ID ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped when built. ?>
+		</div>
 		<?php
-		self::status_panel( $post->ID );
+		$is_new    = 'auto-draft' === $post->post_status;
+		$saved_now = isset( $_GET['message'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only: set by WordPress after a save.
+		$auto      = ! $is_new && $saved_now && '' !== trim( (string) $s->get( 'query' ) )
+			&& Schedule::needs_refresh( ResultStore::meta( $post->ID ), $s->fetch_hash() );
+		?>
+		<p>
+			<button type="button" class="button" id="labrl-refresh-now" data-post="<?php echo esc_attr( (string) $post->ID ); ?>" data-auto="<?php echo $auto ? '1' : ''; ?>" <?php disabled( $is_new ); ?>><?php esc_html_e( 'Refresh now', 'lab-reflist' ); ?></button>
+			<span class="spinner" id="labrl-refresh-spinner"></span>
+		</p>
+		<div id="labrl-refresh-message" class="labrl-messages" role="status"></div>
+		<?php if ( $is_new ) : ?>
+			<p class="description"><?php esc_html_e( 'Save the list first. It is then fetched straight away.', 'lab-reflist' ); ?></p>
+		<?php endif; ?>
+		<?php
 	}
 
 	/**
-	 * Read-only status of the stored results.
+	 * Read-only status of the stored results, as escaped HTML.
 	 *
 	 * @param int $post_id Post id.
 	 */
-	private static function status_panel( int $post_id ): void {
+	public static function status_panel_html( int $post_id ): string {
 		$meta   = ResultStore::meta( $post_id );
 		$status = ResultStore::status( $post_id );
-		echo '<dl class="labrl-status">';
-		echo '<dt>' . esc_html__( 'Last successful refresh', 'lab-reflist' ) . '</dt><dd>';
-		if ( isset( $meta['time'] ) ) {
-			echo esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $meta['time'] ) );
+		$format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
+		$rows   = array();
+
+		$rows[] = array(
+			__( 'Last successful refresh', 'lab-reflist' ),
+			isset( $meta['time'] ) ? esc_html( wp_date( $format, (int) $meta['time'] ) ) : esc_html__( 'Never', 'lab-reflist' ),
+		);
+		$rows[] = array(
+			__( 'Stored results', 'lab-reflist' ),
+			esc_html( ResultStore::has_results( $post_id ) ? number_format_i18n( count( ResultStore::records( $post_id ) ) ) : '—' ),
+		);
+
+		$next = Runner::next_refresh( $post_id );
+		if ( null === $next ) {
+			$next_text = __( 'None: only published lists are refreshed automatically.', 'lab-reflist' );
+		} elseif ( $next <= time() ) {
+			$next_text = __( 'Due now (within the next hour)', 'lab-reflist' );
 		} else {
-			esc_html_e( 'Never', 'lab-reflist' );
+			$next_text = wp_date( $format, $next );
 		}
-		echo '</dd><dt>' . esc_html__( 'Stored results', 'lab-reflist' ) . '</dt><dd>';
-		echo esc_html( ResultStore::has_results( $post_id ) ? number_format_i18n( count( ResultStore::records( $post_id ) ) ) : '—' );
-		echo '</dd>';
+		$rows[] = array( __( 'Next automatic refresh', 'lab-reflist' ), esc_html( (string) $next_text ) );
+
 		if ( 'error' === ( $status['state'] ?? '' ) ) {
-			echo '<dt>' . esc_html__( 'Last error', 'lab-reflist' ) . '</dt><dd class="labrl-error-text">' . esc_html( (string) ( $status['message'] ?? '' ) ) . '</dd>';
+			/* translators: 1: date and time, 2: error message. */
+			$error  = sprintf( __( '%1$s: %2$s', 'lab-reflist' ), wp_date( $format, (int) ( $status['time'] ?? 0 ) ), (string) ( $status['message'] ?? '' ) );
+			$rows[] = array( __( 'Last attempt failed', 'lab-reflist' ), '<span class="labrl-error-text">' . esc_html( $error ) . '</span>' );
 		}
-		echo '</dl>';
+		$warnings = array_filter( (array) ( $status['warnings'] ?? array() ), 'is_string' );
+		if ( array() !== $warnings ) {
+			$rows[] = array(
+				__( 'Warnings', 'lab-reflist' ),
+				'<ul><li>' . implode( '</li><li>', array_map( 'esc_html', $warnings ) ) . '</li></ul>',
+			);
+		}
+
+		$html = '<dl class="labrl-status">';
+		foreach ( $rows as $row ) {
+			$html .= '<dt>' . esc_html( $row[0] ) . '</dt><dd>' . $row[1] . '</dd>';
+		}
+		return $html . '</dl>';
 	}
 
 	/**
@@ -544,6 +589,13 @@ final class ListEditor {
 		$input    = isset( $_POST['labrl'] ) && is_array( $_POST['labrl'] ) ? wp_unslash( $_POST['labrl'] ) : array();
 		$settings = ListSettings::from_input( $input, Options::max_results_cap() );
 		update_post_meta( $post_id, ListSettings::META_KEY, $settings->to_array() );
+		HtmlCache::flush_list( $post_id );
+
+		// The edit screen starts the refresh straight after this save (admin.js). If that does not happen
+		// or does not finish, this background refresh takes over (it skips itself if no longer needed).
+		if ( '' !== trim( (string) $settings->get( 'query' ) ) && Schedule::needs_refresh( ResultStore::meta( $post_id ), $settings->fetch_hash() ) ) {
+			Runner::schedule_single( $post_id, 3 * MINUTE_IN_SECONDS );
+		}
 
 		foreach ( $settings->errors() as $message ) {
 			self::add_notice( $post_id, 'error', $message );

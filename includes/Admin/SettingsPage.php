@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace LabReflist\Admin;
 
+use LabReflist\Cache\HtmlCache;
+use LabReflist\Cron\Runner;
+use LabReflist\Refresh\Refresher;
 use LabReflist\Support\Options;
 
 /**
@@ -20,11 +23,15 @@ final class SettingsPage {
 
 	private const GROUP = 'labrl_settings_group';
 
+	private const CLEAR_ACTION = 'labrl_clear_cache';
+
 	/**
 	 * Hooks.
 	 */
 	public static function register(): void {
 		add_action( 'admin_init', array( self::class, 'register_setting' ) );
+		add_action( 'admin_post_' . self::CLEAR_ACTION, array( self::class, 'clear_caches' ) );
+		add_action( 'update_option_' . Options::OPTION, array( HtmlCache::class, 'flush_all' ) );
 	}
 
 	/**
@@ -151,6 +158,17 @@ final class SettingsPage {
 				<?php submit_button(); ?>
 			</form>
 
+			<h2><?php esc_html_e( 'Cached pages', 'lab-reflist' ); ?></h2>
+			<?php if ( isset( $_GET['labrl_cleared'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only. ?>
+				<div class="notice notice-success inline"><p><?php esc_html_e( 'The cached list HTML was cleared. Lists are rebuilt from their stored results on the next page view.', 'lab-reflist' ); ?></p></div>
+			<?php endif; ?>
+			<p><?php esc_html_e( 'Lists are shown from a cached copy of their HTML. Clearing it is safe: it does not delete stored results or contact the databases.', 'lab-reflist' ); ?></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="<?php echo esc_attr( self::CLEAR_ACTION ); ?>">
+				<?php wp_nonce_field( self::CLEAR_ACTION ); ?>
+				<?php submit_button( __( 'Clear all caches', 'lab-reflist' ), 'secondary', 'submit', false ); ?>
+			</form>
+
 			<h2><?php esc_html_e( 'Diagnostics', 'lab-reflist' ); ?></h2>
 			<?php self::diagnostics(); ?>
 		</div>
@@ -158,19 +176,50 @@ final class SettingsPage {
 	}
 
 	/**
+	 * Handles "Clear all caches".
+	 */
+	public static function clear_caches(): void {
+		check_admin_referer( self::CLEAR_ACTION );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to do this.', 'lab-reflist' ), 403 );
+		}
+		HtmlCache::flush_all();
+		wp_safe_redirect( admin_url( 'edit.php?post_type=' . PostType::NAME . '&page=' . self::SLUG . '&labrl_cleared=1' ) );
+		exit;
+	}
+
+	/**
 	 * Small read-only diagnostics table.
 	 */
 	private static function diagnostics(): void {
-		$cron = ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON )
+		$format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
+		$when   = static fn( $time ): string => is_numeric( $time ) && $time > 0 ? (string) wp_date( $format, (int) $time ) : __( 'Never', 'lab-reflist' );
+		$cron   = ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON )
 			? __( 'Disabled (DISABLE_WP_CRON). Lists refresh only if a server cron job calls wp-cron.php.', 'lab-reflist' )
 			: __( 'Enabled', 'lab-reflist' );
-		$rows = array(
+		$rows   = array(
 			array( __( 'Plugin version', 'lab-reflist' ), LABRL_VERSION ),
 			array( __( 'WordPress version', 'lab-reflist' ), get_bloginfo( 'version' ) ),
 			array( __( 'PHP version', 'lab-reflist' ), PHP_VERSION ),
 			array( __( 'WP-Cron', 'lab-reflist' ), $cron ),
+			array( __( 'Last background check', 'lab-reflist' ), $when( get_option( Runner::LAST_RUN_OPTION ) ) ),
+			array( __( 'Next background check', 'lab-reflist' ), $when( wp_next_scheduled( Runner::HOOK ) ) ),
 			array( __( 'Contact email used', 'lab-reflist' ), Options::contact_email() ),
 		);
+		$sources = get_option( Refresher::SOURCE_STATUS_OPTION, array() );
+		$labels  = array(
+			'europepmc' => __( 'Europe PMC', 'lab-reflist' ),
+			'pubmed'    => __( 'PubMed', 'lab-reflist' ),
+		);
+		foreach ( $labels as $id => $label ) {
+			$entry = is_array( $sources ) && is_array( $sources[ $id ] ?? null ) ? $sources[ $id ] : array();
+			/* translators: %s: database name. */
+			$rows[] = array( sprintf( __( '%s: last successful request', 'lab-reflist' ), $label ), $when( $entry['last_ok'] ?? 0 ) );
+			if ( isset( $entry['last_error'] ) ) {
+				/* translators: %s: database name. */
+				$rows[] = array( sprintf( __( '%s: last error', 'lab-reflist' ), $label ), $when( $entry['last_error_time'] ?? 0 ) . ': ' . (string) $entry['last_error'] );
+			}
+		}
 		echo '<table class="widefat striped labrl-diagnostics"><tbody>';
 		foreach ( $rows as $row ) {
 			printf( '<tr><th scope="row">%1$s</th><td>%2$s</td></tr>', esc_html( $row[0] ), esc_html( (string) $row[1] ) );

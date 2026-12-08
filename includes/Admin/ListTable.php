@@ -11,6 +11,7 @@ namespace LabReflist\Admin;
 
 use LabReflist\Activator;
 use LabReflist\Model\ListSettings;
+use LabReflist\Refresh\Refresher;
 use LabReflist\Storage\ResultStore;
 
 /**
@@ -19,6 +20,7 @@ use LabReflist\Storage\ResultStore;
 final class ListTable {
 
 	private const DUPLICATE = 'labrl_duplicate';
+	private const REFRESH   = 'labrl_refresh';
 
 	/**
 	 * Hooks.
@@ -28,6 +30,8 @@ final class ListTable {
 		add_action( 'manage_' . PostType::NAME . '_posts_custom_column', array( self::class, 'column' ), 10, 2 );
 		add_filter( 'post_row_actions', array( self::class, 'row_actions' ), 10, 2 );
 		add_action( 'admin_post_' . self::DUPLICATE, array( self::class, 'duplicate' ) );
+		add_action( 'admin_post_' . self::REFRESH, array( self::class, 'refresh' ) );
+		add_action( 'admin_notices', array( self::class, 'refresh_notice' ) );
 	}
 
 	/**
@@ -153,6 +157,19 @@ final class ListTable {
 				self::DUPLICATE . '_' . $post->ID
 			);
 
+			$refresh_url = wp_nonce_url(
+				admin_url( 'admin-post.php?action=' . self::REFRESH . '&post=' . $post->ID ),
+				self::REFRESH . '_' . $post->ID
+			);
+
+			$actions['labrl_refresh'] = sprintf(
+				'<a href="%1$s" aria-label="%2$s">%3$s</a>',
+				esc_url( $refresh_url ),
+				/* translators: %s: list title. */
+				esc_attr( sprintf( __( 'Refresh "%s" now', 'lab-reflist' ), get_the_title( $post ) ) ),
+				esc_html__( 'Refresh now', 'lab-reflist' )
+			);
+
 			$actions['labrl_duplicate'] = sprintf(
 				'<a href="%1$s" aria-label="%2$s">%3$s</a>',
 				esc_url( $url ),
@@ -162,6 +179,59 @@ final class ListTable {
 			);
 		}
 		return $actions;
+	}
+
+	/**
+	 * "Refresh now" without JavaScript: refreshes, then returns to the list table with a notice.
+	 * (With JavaScript, admin.js calls the REST endpoint instead and shows a spinner.)
+	 */
+	public static function refresh(): void {
+		$post_id = isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0;
+		check_admin_referer( self::REFRESH . '_' . $post_id );
+		if ( ! current_user_can( 'edit_post', $post_id ) || PostType::NAME !== get_post_type( $post_id ) ) {
+			wp_die( esc_html__( 'You are not allowed to refresh this list.', 'lab-reflist' ), 403 );
+		}
+		Refresher::allow_long_request();
+		$result = Refresher::refresh( $post_id, 'manual' );
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'post_type'       => PostType::NAME,
+					'labrl_refreshed' => $post_id,
+					'labrl_state'     => 'ok' === $result['state'] ? 'ok' : 'error',
+				),
+				admin_url( 'edit.php' )
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Notice after a refresh without JavaScript.
+	 */
+	public static function refresh_notice(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Display only.
+		if ( ! isset( $_GET['labrl_refreshed'], $_GET['labrl_state'] ) ) {
+			return;
+		}
+		$post_id = absint( $_GET['labrl_refreshed'] );
+		$ok      = 'ok' === sanitize_key( wp_unslash( $_GET['labrl_state'] ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			return;
+		}
+		$status = ResultStore::status( $post_id );
+		printf(
+			'<div class="notice notice-%1$s is-dismissible"><p>%2$s</p></div>',
+			$ok ? 'success' : 'error',
+			esc_html(
+				$ok
+					/* translators: %s: list title. */
+					? sprintf( __( '"%s" was refreshed.', 'lab-reflist' ), get_the_title( $post_id ) )
+					/* translators: 1: list title, 2: error message. */
+					: sprintf( __( '"%1$s" could not be refreshed: %2$s', 'lab-reflist' ), get_the_title( $post_id ), (string) ( $status['message'] ?? '' ) )
+			)
+		);
 	}
 
 	/**

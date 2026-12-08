@@ -291,4 +291,57 @@
 			button.textContent = __( 'Excluded (save to keep)', 'lab-reflist' );
 		}
 	}
+
+	/* Refresh now (edit screen), and the automatic refresh straight after saving. */
+	function refreshList( postId, trigger ) {
+		return wp.apiFetch( {
+			path: '/lab-reflist/v1/lists/' + postId + '/refresh',
+			method: 'POST',
+			data: { trigger },
+		} );
+	}
+
+	const refreshButton = $( 'labrl-refresh-now' );
+	if ( refreshButton ) {
+		const spinner = $( 'labrl-refresh-spinner' );
+		const box = $( 'labrl-refresh-message' );
+		const run = ( trigger ) => {
+			refreshButton.disabled = true;
+			spinner.classList.add( 'is-active' );
+			box.textContent = '';
+			box.appendChild(
+				el( 'p', {
+					text: 'save' === trigger
+						? __( 'Fetching the list from the database… This can take up to half a minute.', 'lab-reflist' )
+						: __( 'Refreshing… This can take up to half a minute.', 'lab-reflist' ),
+				} )
+			);
+			refreshList( refreshButton.dataset.post, trigger )
+				.then( ( res ) => {
+					box.textContent = '';
+					if ( res.panel ) {
+						$( 'labrl-status-panel' ).innerHTML = res.panel; // Escaped by the server.
+					}
+					if ( 'ok' === res.state ) {
+						/* translators: %s: number of references. */
+						messages( box, [ sprintf( _n( 'Done: %s reference stored.', 'Done: %s references stored.', res.count, 'lab-reflist' ), res.count.toLocaleString() ) ], 'success' );
+					} else {
+						const kept = res.kept ? ' ' + __( 'The previous results are still shown on the site.', 'lab-reflist' ) : '';
+						messages( box, [ res.message + kept ], 'busy' === res.state ? 'info' : 'error' );
+					}
+				} )
+				.catch( ( err ) => {
+					box.textContent = '';
+					messages( box, [ ( err.message || __( 'The refresh failed.', 'lab-reflist' ) ) + ' ' + __( 'It will be tried again in the background.', 'lab-reflist' ) ], 'error' );
+				} )
+				.finally( () => {
+					refreshButton.disabled = false;
+					spinner.classList.remove( 'is-active' );
+				} );
+		};
+		refreshButton.addEventListener( 'click', () => run( 'manual' ) );
+		if ( '1' === refreshButton.dataset.auto ) {
+			run( 'save' );
+		}
+	}
 } )();
