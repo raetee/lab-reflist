@@ -76,7 +76,8 @@ final class Identifier {
 	public static function parse_list( string $text ): array {
 		$ids     = array();
 		$invalid = array();
-		foreach ( preg_split( '/\R/', $text ) ?: array() as $line ) {
+		$lines = preg_split( '/\R/', $text );
+		foreach ( false === $lines ? array() : $lines as $line ) {
 			$id = self::parse( $line );
 			if ( null !== $id ) {
 				$ids[ $id->key() ] = $id;

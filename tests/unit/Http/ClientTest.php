@@ -45,25 +45,45 @@ final class ClientTest extends TestCase {
 		);
 	}
 
+	/**
+	 * @return array{code: int, body: string}
+	 */
+	private static function resp( int $code, string $body ): array {
+		return array(
+			'code' => $code,
+			'body' => $body,
+		);
+	}
+
+	/**
+	 * @return array<string, int|string>
+	 */
+	private static function form(): array {
+		return array(
+			'a' => 1,
+			'b' => 'two',
+		);
+	}
+
 	public function test_success_returns_body_and_sends_expected_args(): void {
-		$this->fake_http( array( array( 'code' => 200, 'body' => '{"ok":1}' ) ) );
-		$this->assertSame( '{"ok":1}', $this->client()->post_form( 'https://example.org/x', array( 'a' => 1, 'b' => 'two' ) ) );
+		$this->fake_http( array( self::resp( 200, '{"ok":1}' ) ) );
+		$this->assertSame( '{"ok":1}', $this->client()->post_form( 'https://example.org/x', self::form() ) );
 
 		$call = $this->calls[0];
 		$this->assertSame( 'https://example.org/x', $call['url'] );
 		$this->assertSame( 'POST', $call['method'] );
 		$this->assertSame( 15, $call['timeout'] );
 		$this->assertSame( 'UA/1', $call['user-agent'] );
-		$this->assertSame( array( 'a' => '1', 'b' => 'two' ), $call['body'] );
+		$this->assertSame( array_map( 'strval', self::form() ), $call['body'] );
 		$this->assertSame( array(), $this->sleeps );
 	}
 
 	public function test_retries_5xx_and_429_with_backoff_then_succeeds(): void {
 		$this->fake_http(
 			array(
-				array( 'code' => 503, 'body' => 'busy' ),
-				array( 'code' => 429, 'body' => 'slow down' ),
-				array( 'code' => 200, 'body' => 'ok' ),
+				self::resp( 503, 'busy' ),
+				self::resp( 429, 'slow down' ),
+				self::resp( 200, 'ok' ),
 			)
 		);
 		$this->assertSame( 'ok', $this->client()->post_form( 'https://example.org', array() ) );
@@ -90,7 +110,7 @@ final class ClientTest extends TestCase {
 	}
 
 	public function test_client_errors_are_not_retried(): void {
-		$this->fake_http( array( array( 'code' => 404, 'body' => str_repeat( 'x', 600 ) ) ) );
+		$this->fake_http( array( self::resp( 404, str_repeat( 'x', 600 ) ) ) );
 		try {
 			$this->client()->post_form( 'https://example.org', array() );
 			$this->fail( 'Expected HttpError' );

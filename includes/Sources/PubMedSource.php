@@ -30,10 +30,18 @@ final class PubMedSource implements SourceInterface {
 
 	private const SUMMARY_BATCH = 200;
 
-	/** @var callable(float): void */
+	/**
+	 * Waits between requests.
+	 *
+	 * @var callable(float): void
+	 */
 	private $sleeper;
 
-	/** Time of the previous request, for throttling. */
+	/**
+	 * Time of the previous request, for throttling.
+	 *
+	 * @var float
+	 */
 	private float $last_request = 0.0;
 
 	/**
@@ -56,21 +64,24 @@ final class PubMedSource implements SourceInterface {
 	}
 
 	/**
-	 * {@inheritDoc}
+	 * Machine id stored with each list.
 	 */
 	public function id(): string {
 		return 'pubmed';
 	}
 
 	/**
-	 * {@inheritDoc}
+	 * Human-readable name.
 	 */
 	public function label(): string {
 		return 'PubMed';
 	}
 
 	/**
-	 * {@inheritDoc}
+	 * The full query the source will receive: the user query plus year and preprint clauses.
+	 *
+	 * @param string        $user_query Query exactly as the editor typed it.
+	 * @param SearchOptions $options    Options.
 	 */
 	public function build_query( string $user_query, SearchOptions $options ): string {
 		$query = '(' . trim( $user_query ) . ')';
@@ -85,11 +96,16 @@ final class PubMedSource implements SourceInterface {
 	}
 
 	/**
-	 * {@inheritDoc}
+	 * Runs a search and returns normalised records, honouring every option.
+	 *
+	 * @param string        $user_query Query exactly as the editor typed it.
+	 * @param SearchOptions $options    Options.
+	 * @throws \LabReflist\Http\HttpError On network failure.
+	 * @throws SourceError On an API error or malformed response.
 	 */
 	public function search( string $user_query, SearchOptions $options ): SearchResult {
-		$query = $this->build_query( $user_query, $options );
-		[ $pmids, $total, $warnings ] = $this->esearch( $query, min( self::MAX_IDS, max( 1, $options->max_results ) ) );
+		$query                          = $this->build_query( $user_query, $options );
+		[ $pmids, $total, $warnings ]   = $this->esearch( $query, min( self::MAX_IDS, max( 1, $options->max_results ) ) );
 		[ $records, $summary_warnings ] = $this->esummary( $pmids );
 
 		if ( $options->include_preprints && $options->hide_published_preprints ) {
@@ -105,7 +121,11 @@ final class PubMedSource implements SourceInterface {
 	}
 
 	/**
-	 * {@inheritDoc}
+	 * Fetches specific records ("always include").
+	 *
+	 * @param array<Identifier> $ids Identifiers.
+	 * @throws \LabReflist\Http\HttpError On network failure.
+	 * @throws SourceError On an API error or malformed response.
 	 */
 	public function fetch_by_ids( array $ids ): SearchResult {
 		$pmids    = array();
@@ -135,7 +155,7 @@ final class PubMedSource implements SourceInterface {
 		}
 
 		[ $records, $summary_warnings ] = $this->esummary( array_values( array_unique( $pmids ) ) );
-		$keyed = array();
+		$keyed                          = array();
 		foreach ( $records as $record ) {
 			$keyed[ $record->uid ] = $record;
 		}
@@ -150,7 +170,9 @@ final class PubMedSource implements SourceInterface {
 	}
 
 	/**
-	 * {@inheritDoc}
+	 * Link that opens the same search on the database website.
+	 *
+	 * @param string $full_query Output of build_query().
 	 */
 	public function build_web_search_url( string $full_query ): string {
 		return self::WEB_URL . rawurlencode( $full_query );
@@ -162,6 +184,7 @@ final class PubMedSource implements SourceInterface {
 	 * @param string $term   Full query.
 	 * @param int    $retmax Maximum ids.
 	 * @return array{0: array<string>, 1: int, 2: array<string>} PMIDs (newest first), total count, warnings.
+	 * @throws SourceError On an API error or malformed response.
 	 */
 	private function esearch( string $term, int $retmax ): array {
 		$data = $this->request(
@@ -177,16 +200,13 @@ final class PubMedSource implements SourceInterface {
 
 		$result = $data['esearchresult'] ?? null;
 		if ( ! is_array( $result ) ) {
-			throw new SourceError( __( 'PubMed returned an incomplete search response.', 'lab-reflist' ) );
+			throw SourceError::incomplete( $this->label() );
 		}
-		if ( isset( $result['ERROR'] ) ) {
-			throw new SourceError(
-				/* translators: %s: error message from PubMed. */
-				sprintf( __( 'PubMed reported an error: %s', 'lab-reflist' ), (string) $result['ERROR'] )
-			);
+		if ( isset( $result['ERROR'] ) && is_scalar( $result['ERROR'] ) ) {
+			throw SourceError::reported( $this->label(), (string) $result['ERROR'] );
 		}
 		if ( ! isset( $result['count'], $result['idlist'] ) || ! is_array( $result['idlist'] ) ) {
-			throw new SourceError( __( 'PubMed returned an incomplete search response.', 'lab-reflist' ) );
+			throw SourceError::incomplete( $this->label() );
 		}
 
 		return array(
@@ -237,12 +257,13 @@ final class PubMedSource implements SourceInterface {
 	 *
 	 * @param array<string> $pmids PMIDs in the desired order.
 	 * @return array{0: array<Record>, 1: array<string>} Records in the same order, and warnings.
+	 * @throws SourceError On a malformed response.
 	 */
 	private function esummary( array $pmids ): array {
 		$records  = array();
 		$warnings = array();
 		foreach ( array_chunk( $pmids, self::SUMMARY_BATCH ) as $batch ) {
-			$data = $this->request(
+			$data   = $this->request(
 				self::ESUMMARY_URL,
 				array(
 					'db'      => 'pubmed',
@@ -253,7 +274,7 @@ final class PubMedSource implements SourceInterface {
 			);
 			$result = $data['result'] ?? null;
 			if ( ! is_array( $result ) || ! isset( $result['uids'] ) || ! is_array( $result['uids'] ) ) {
-				throw new SourceError( __( 'PubMed returned an incomplete summary response.', 'lab-reflist' ) );
+				throw SourceError::incomplete( $this->label() );
 			}
 			foreach ( $batch as $pmid ) {
 				$raw    = $result[ $pmid ] ?? null;
@@ -275,6 +296,7 @@ final class PubMedSource implements SourceInterface {
 	 * @param string                               $url    Endpoint.
 	 * @param array<string, string|int|float|bool> $fields Form fields.
 	 * @return array<string, mixed>
+	 * @throws SourceError When the response is not JSON.
 	 */
 	private function request( string $url, array $fields ): array {
 		$fields['tool'] = self::TOOL;

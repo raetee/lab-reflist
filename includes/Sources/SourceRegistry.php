@@ -17,7 +17,11 @@ use LabReflist\Http\ClientInterface;
  */
 final class SourceRegistry {
 
-	/** @var array<string, SourceInterface> */
+	/**
+	 * Registered sources by id.
+	 *
+	 * @var array<string, SourceInterface>
+	 */
 	private array $sources = array();
 
 	/**

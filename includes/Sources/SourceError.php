@@ -10,12 +10,17 @@ declare(strict_types=1);
 namespace LabReflist\Sources;
 
 /**
- * Thrown by sources. The message is safe to show to list managers.
+ * Thrown by sources. Messages are HTML-escaped when created (escaping again on output is harmless,
+ * because esc_html() does not double-encode).
  */
 final class SourceError extends \RuntimeException {
 
 	/**
 	 * Decodes a JSON object body or throws.
+	 *
+	 * NCBI error responses can contain raw line breaks inside strings, which is invalid JSON. Control
+	 * characters are never meaningful in these APIs' JSON, so on failure they are replaced with spaces
+	 * and decoding is tried once more.
 	 *
 	 * @param string $body        Response body.
 	 * @param string $source_name For the error message, e.g. "Europe PMC".
@@ -23,17 +28,56 @@ final class SourceError extends \RuntimeException {
 	 * @throws SourceError When the body is not a JSON object.
 	 */
 	public static function decode_json( string $body, string $source_name ): array {
-		try {
-			$data = json_decode( $body, true, 64, JSON_THROW_ON_ERROR );
-		} catch ( \JsonException $e ) {
-			$data = null;
+		$data = self::try_decode( $body );
+		if ( null === $data ) {
+			$data = self::try_decode( (string) preg_replace( '/[\x00-\x1F]+/', ' ', $body ) );
 		}
-		if ( ! is_array( $data ) ) {
-			throw new self(
+		if ( null === $data ) {
+			throw new SourceError(
 				/* translators: %s: data source name, e.g. "Europe PMC". */
-				sprintf( __( '%s returned a response that is not valid JSON.', 'lab-reflist' ), $source_name )
+				esc_html( sprintf( __( '%s returned a response that is not valid JSON.', 'lab-reflist' ), $source_name ) )
 			);
 		}
 		return $data;
+	}
+
+	/**
+	 * Builds an error from a message reported by the source itself.
+	 *
+	 * @param string $source_name Data source name, e.g. "PubMed".
+	 * @param string $message     The source's error message.
+	 */
+	public static function reported( string $source_name, string $message ): self {
+		return new SourceError(
+			/* translators: 1: data source name, 2: error message from that source. */
+			esc_html( sprintf( __( '%1$s reported an error: %2$s', 'lab-reflist' ), $source_name, trim( $message ) ) )
+		);
+	}
+
+	/**
+	 * Builds an error for a response that decoded but lacks expected fields.
+	 *
+	 * @param string $source_name Data source name.
+	 */
+	public static function incomplete( string $source_name ): self {
+		return new SourceError(
+			/* translators: %s: data source name. */
+			esc_html( sprintf( __( '%s returned an incomplete response.', 'lab-reflist' ), $source_name ) )
+		);
+	}
+
+	/**
+	 * Decodes to an array, or null.
+	 *
+	 * @param string $body JSON text.
+	 * @return array<string, mixed>|null
+	 */
+	private static function try_decode( string $body ): ?array {
+		try {
+			$data = json_decode( $body, true, 64, JSON_THROW_ON_ERROR );
+		} catch ( \JsonException $e ) {
+			return null;
+		}
+		return is_array( $data ) ? $data : null;
 	}
 }

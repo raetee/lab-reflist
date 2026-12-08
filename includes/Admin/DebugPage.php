@@ -22,9 +22,9 @@ use LabReflist\Sources\SourceRegistry;
  */
 final class DebugPage {
 
-	private const SLUG   = 'labrl-debug';
-	private const NONCE  = 'labrl_debug_search';
-	private const MAX    = 50;
+	private const SLUG     = 'labrl-debug';
+	private const NONCE    = 'labrl_debug_search';
+	private const MAX      = 50;
 	private const DEFAULTS = array(
 		'europepmc' => 'AUTH:"Lochmuller H"',
 		'pubmed'    => 'lochmuller h',

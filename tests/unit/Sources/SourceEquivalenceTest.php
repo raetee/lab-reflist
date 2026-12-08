@@ -50,12 +50,21 @@ final class SourceEquivalenceTest extends TestCase {
 			$this->assertSame( $p->year, $e->year, "year $pmid" );
 			$this->assertSame( $p->volume, $e->volume, "volume $pmid" );
 			$this->assertSame( $p->issue, $e->issue, "issue $pmid" );
-			$this->assertSame( $p->pmcid, $e->pmcid, "PMCID $pmid" );
+			// Europe PMC can lag behind PubMed for new PMCIDs; they must never conflict.
+			if ( '' !== $p->pmcid && '' !== $e->pmcid ) {
+				$this->assertSame( $p->pmcid, $e->pmcid, "PMCID $pmid" );
+			}
 			$this->assertSame( Text::fold( $p->title ), Text::fold( $e->title ), "title $pmid" );
 			$this->assertSame( count( $p->authors ), count( $e->authors ), "author count $pmid" );
 			// PubMed esummary drops diacritics in some names (e.g. "Eisenkolbl A" vs "Eisenkölbl A").
 			$this->assertSame( array_map( array( Text::class, 'fold' ), $p->authors ), array_map( array( Text::class, 'fold' ), $e->authors ), "authors $pmid" );
 		}
+	}
+
+	public function test_known_difference_pmcid_lag(): void {
+		[ $epmc, $pubmed ] = $this->both();
+		$this->assertSame( 'PMC13833735', $pubmed['43127902']->pmcid );
+		$this->assertSame( '', $epmc['43127902']->pmcid );
 	}
 
 	public function test_known_difference_article_numbers(): void {

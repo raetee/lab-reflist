@@ -9,7 +9,7 @@
 require_once dirname( __DIR__ ) . '/vendor/autoload.php';
 
 if ( ! defined( 'ABSPATH' ) ) {
-	define( 'ABSPATH', __DIR__ . '/' );
+	define( 'ABSPATH', __DIR__ . '/' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- WordPress core constant, stubbed for tests.
 }
 if ( ! defined( 'LABRL_VERSION' ) ) {
 	define( 'LABRL_VERSION', '0.0.0-test' );

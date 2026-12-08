@@ -35,6 +35,11 @@
 		</properties>
 	</rule>
 
+	<!-- "// end while" comments after long loops add noise without helping readability. -->
+	<rule ref="Squiz.Commenting.LongConditionClosingComment">
+		<severity>0</severity>
+	</rule>
+
 	<!-- PSR-4 file names (includes/Sources/EuropePmcSource.php) instead of class-europe-pmc-source.php. -->
 	<rule ref="WordPress.Files.FileName">
 		<exclude-pattern>/includes/*</exclude-pattern>

@@ -36,21 +36,24 @@ final class EuropePmcSource implements SourceInterface {
 	public function __construct( private readonly ClientInterface $client ) {}
 
 	/**
-	 * {@inheritDoc}
+	 * Machine id stored with each list.
 	 */
 	public function id(): string {
 		return 'europepmc';
 	}
 
 	/**
-	 * {@inheritDoc}
+	 * Human-readable name.
 	 */
 	public function label(): string {
 		return 'Europe PMC';
 	}
 
 	/**
-	 * {@inheritDoc}
+	 * The full query the source will receive: the user query plus year and preprint clauses.
+	 *
+	 * @param string        $user_query Query exactly as the editor typed it.
+	 * @param SearchOptions $options    Options.
 	 */
 	public function build_query( string $user_query, SearchOptions $options ): string {
 		$query = '(' . trim( $user_query ) . ')';
@@ -67,7 +70,12 @@ final class EuropePmcSource implements SourceInterface {
 	}
 
 	/**
-	 * {@inheritDoc}
+	 * Runs a search and returns normalised records, honouring every option.
+	 *
+	 * @param string        $user_query Query exactly as the editor typed it.
+	 * @param SearchOptions $options    Options.
+	 * @throws \LabReflist\Http\HttpError On network failure.
+	 * @throws SourceError On an API error or malformed response.
 	 */
 	public function search( string $user_query, SearchOptions $options ): SearchResult {
 		$query = $this->build_query( $user_query, $options );
@@ -85,7 +93,11 @@ final class EuropePmcSource implements SourceInterface {
 	}
 
 	/**
-	 * {@inheritDoc}
+	 * Fetches specific records ("always include").
+	 *
+	 * @param array<Identifier> $ids Identifiers.
+	 * @throws \LabReflist\Http\HttpError On network failure.
+	 * @throws SourceError On an API error or malformed response.
 	 */
 	public function fetch_by_ids( array $ids ): SearchResult {
 		$records = array();
@@ -116,7 +128,9 @@ final class EuropePmcSource implements SourceInterface {
 	}
 
 	/**
-	 * {@inheritDoc}
+	 * Link that opens the same search on the database website.
+	 *
+	 * @param string $full_query Output of build_query().
 	 */
 	public function build_web_search_url( string $full_query ): string {
 		return self::WEB_URL . rawurlencode( $full_query );
@@ -166,13 +180,15 @@ final class EuropePmcSource implements SourceInterface {
 	 * @param string $sort        Sort parameter.
 	 * @param int    $max         Maximum records.
 	 * @return array{0: array<string, Record>, 1: int} Records keyed by uid, and the total hit count.
+	 * @throws SourceError On an API error or malformed response.
 	 */
 	private function fetch_all( string $query, string $result_type, string $sort, int $max ): array {
 		$records = array();
 		$total   = 0;
 		$cursor  = '*';
+		$fetched = 0;
 
-		while ( count( $records ) < $max ) {
+		while ( $fetched < $max ) {
 			$data = SourceError::decode_json(
 				$this->client->post_form(
 					self::SEARCH_URL,
@@ -180,7 +196,7 @@ final class EuropePmcSource implements SourceInterface {
 						'query'      => $query,
 						'format'     => 'json',
 						'resultType' => $result_type,
-						'pageSize'   => min( self::MAX_PAGE, $max - count( $records ) ),
+						'pageSize'   => min( self::MAX_PAGE, $max - $fetched ),
 						'cursorMark' => $cursor,
 						'sort'       => $sort,
 						'synonym'    => 'false',
@@ -189,15 +205,12 @@ final class EuropePmcSource implements SourceInterface {
 				$this->label()
 			);
 
-			if ( isset( $data['errMsg'] ) ) {
-				throw new SourceError(
-					/* translators: %s: error message from Europe PMC. */
-					sprintf( __( 'Europe PMC reported an error: %s', 'lab-reflist' ), (string) $data['errMsg'] )
-				);
+			if ( isset( $data['errMsg'] ) && is_scalar( $data['errMsg'] ) ) {
+				throw SourceError::reported( $this->label(), (string) $data['errMsg'] );
 			}
 			$page = $data['resultList']['result'] ?? null;
 			if ( ! is_array( $page ) || ! isset( $data['hitCount'] ) ) {
-				throw new SourceError( __( 'Europe PMC returned an incomplete response.', 'lab-reflist' ) );
+				throw SourceError::incomplete( $this->label() );
 			}
 
 			$total = (int) $data['hitCount'];
@@ -207,6 +220,7 @@ final class EuropePmcSource implements SourceInterface {
 					$records[ $record->uid ] = $record;
 				}
 			}
+			$fetched = count( $records );
 
 			$next = isset( $data['nextCursorMark'] ) && is_string( $data['nextCursorMark'] ) ? $data['nextCursorMark'] : '';
 			if ( array() === $page || '' === $next || $next === $cursor ) {
@@ -224,6 +238,7 @@ final class EuropePmcSource implements SourceInterface {
 	 * @param string                $query   Full query used for the main search.
 	 * @param array<string, Record> $records Records keyed by uid.
 	 * @return array<string, Record>
+	 * @throws SourceError On an API error or malformed response.
 	 */
 	private function add_published_links( string $query, array $records ): array {
 		$has_preprints = array_filter( $records, static fn( Record $r ): bool => $r->is_preprint );

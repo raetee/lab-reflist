@@ -39,11 +39,11 @@ final class RecordTest extends TestCase {
 	public function test_from_array_tolerates_missing_and_wrong_types(): void {
 		$record = Record::from_array(
 			array(
-				'uid'      => 'PPR:PPR1',
-				'year'     => '2021',
-				'authors'  => array( 'A B', array( 'nested' ), 3 ),
-				'unknown'  => 'ignored',
-				'pmid'     => null,
+				'uid'     => 'PPR:PPR1',
+				'year'    => '2021',
+				'authors' => array( 'A B', array( 'nested' ), 3 ),
+				'unknown' => 'ignored',
+				'pmid'    => null,
 			)
 		);
 		$this->assertSame( 2021, $record->year );

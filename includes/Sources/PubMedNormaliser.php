@@ -103,7 +103,7 @@ final class PubMedNormaliser {
 			return '';
 		}
 		$month = self::MONTHS[ strtolower( $m[2] ?? '' ) ] ?? 1;
-		$day   = isset( $m[3] ) && '' !== $m[3] ? (int) $m[3] : 1;
+		$day   = isset( $m[3] ) ? (int) $m[3] : 1;
 		return sprintf( '%04d-%02d-%02d', (int) $m[1], $month, $day );
 	}
 

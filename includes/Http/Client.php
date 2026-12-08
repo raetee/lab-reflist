@@ -14,17 +14,21 @@ namespace LabReflist\Http;
  */
 final class Client implements ClientInterface {
 
-	/** @var callable(float): void */
+	/**
+	 * Waits between retries.
+	 *
+	 * @var callable(float): void
+	 */
 	private $sleeper;
 
 	/**
 	 * Constructor.
 	 *
-	 * @param string             $user_agent  Full User-Agent header value.
-	 * @param int                $timeout     Seconds per attempt.
-	 * @param int                $max_retries Retries after the first attempt.
-	 * @param float              $base_delay  Seconds before the first retry; doubles each time.
-	 * @param callable|null      $sleeper     Receives seconds to wait; injectable for tests.
+	 * @param string        $user_agent  Full User-Agent header value.
+	 * @param int           $timeout     Seconds per attempt.
+	 * @param int           $max_retries Retries after the first attempt.
+	 * @param float         $base_delay  Seconds before the first retry; doubles each time.
+	 * @param callable|null $sleeper     Receives seconds to wait; injectable for tests.
 	 */
 	public function __construct(
 		private readonly string $user_agent,
@@ -53,7 +57,12 @@ final class Client implements ClientInterface {
 	}
 
 	/**
-	 * {@inheritDoc}
+	 * Sends a form-encoded POST and returns the response body of a 2xx response.
+	 *
+	 * @param string                               $url    Endpoint URL.
+	 * @param array<string, string|int|float|bool> $fields Form fields.
+	 * @return string Response body.
+	 * @throws HttpError On network failure or a non-2xx status after retries.
 	 */
 	public function post_form( string $url, array $fields ): string {
 		$args = array(
@@ -72,7 +81,7 @@ final class Client implements ClientInterface {
 			if ( is_wp_error( $response ) ) {
 				$error = new HttpError(
 					/* translators: %s: error message from WordPress, e.g. a timeout. */
-					sprintf( __( 'Could not connect to the data source: %s', 'lab-reflist' ), $response->get_error_message() )
+					esc_html( sprintf( __( 'Could not connect to the data source: %s', 'lab-reflist' ), $response->get_error_message() ) )
 				);
 			} else {
 				$status = (int) wp_remote_retrieve_response_code( $response );
@@ -82,9 +91,9 @@ final class Client implements ClientInterface {
 				}
 				$error = new HttpError(
 					/* translators: %d: HTTP status code, e.g. 503. */
-					sprintf( __( 'The data source returned HTTP status %d.', 'lab-reflist' ), $status ),
-					$status,
-					substr( trim( $body ), 0, 500 )
+					esc_html( sprintf( __( 'The data source returned HTTP status %d.', 'lab-reflist' ), $status ) ),
+					(int) $status,
+					esc_html( substr( trim( $body ), 0, 500 ) )
 				);
 			}
 
