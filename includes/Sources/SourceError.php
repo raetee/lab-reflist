@@ -42,25 +42,27 @@ final class SourceError extends \RuntimeException {
 	}
 
 	/**
-	 * Builds an error from a message reported by the source itself.
+	 * Throws an error carrying a message reported by the source itself.
 	 *
 	 * @param string $source_name Data source name, e.g. "PubMed".
 	 * @param string $message     The source's error message.
+	 * @throws SourceError Always.
 	 */
-	public static function reported( string $source_name, string $message ): self {
-		return new SourceError(
+	public static function throw_reported( string $source_name, string $message ): never {
+		throw new SourceError(
 			/* translators: 1: data source name, 2: error message from that source. */
 			esc_html( sprintf( __( '%1$s reported an error: %2$s', 'lab-reflist' ), $source_name, trim( $message ) ) )
 		);
 	}
 
 	/**
-	 * Builds an error for a response that decoded but lacks expected fields.
+	 * Throws an error for a response that decoded but lacks expected fields.
 	 *
 	 * @param string $source_name Data source name.
+	 * @throws SourceError Always.
 	 */
-	public static function incomplete( string $source_name ): self {
-		return new SourceError(
+	public static function throw_incomplete( string $source_name ): never {
+		throw new SourceError(
 			/* translators: %s: data source name. */
 			esc_html( sprintf( __( '%s returned an incomplete response.', 'lab-reflist' ), $source_name ) )
 		);

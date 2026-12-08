@@ -200,13 +200,13 @@ final class PubMedSource implements SourceInterface {
 
 		$result = $data['esearchresult'] ?? null;
 		if ( ! is_array( $result ) ) {
-			throw SourceError::incomplete( $this->label() );
+			SourceError::throw_incomplete( $this->label() );
 		}
 		if ( isset( $result['ERROR'] ) && is_scalar( $result['ERROR'] ) ) {
-			throw SourceError::reported( $this->label(), (string) $result['ERROR'] );
+			SourceError::throw_reported( $this->label(), (string) $result['ERROR'] );
 		}
 		if ( ! isset( $result['count'], $result['idlist'] ) || ! is_array( $result['idlist'] ) ) {
-			throw SourceError::incomplete( $this->label() );
+			SourceError::throw_incomplete( $this->label() );
 		}
 
 		return array(
@@ -274,7 +274,7 @@ final class PubMedSource implements SourceInterface {
 			);
 			$result = $data['result'] ?? null;
 			if ( ! is_array( $result ) || ! isset( $result['uids'] ) || ! is_array( $result['uids'] ) ) {
-				throw SourceError::incomplete( $this->label() );
+				SourceError::throw_incomplete( $this->label() );
 			}
 			foreach ( $batch as $pmid ) {
 				$raw    = $result[ $pmid ] ?? null;

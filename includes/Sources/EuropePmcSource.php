@@ -206,11 +206,11 @@ final class EuropePmcSource implements SourceInterface {
 			);
 
 			if ( isset( $data['errMsg'] ) && is_scalar( $data['errMsg'] ) ) {
-				throw SourceError::reported( $this->label(), (string) $data['errMsg'] );
+				SourceError::throw_reported( $this->label(), (string) $data['errMsg'] );
 			}
 			$page = $data['resultList']['result'] ?? null;
 			if ( ! is_array( $page ) || ! isset( $data['hitCount'] ) ) {
-				throw SourceError::incomplete( $this->label() );
+				SourceError::throw_incomplete( $this->label() );
 			}
 
 			$total = (int) $data['hitCount'];
