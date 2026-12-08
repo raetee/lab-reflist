@@ -36,4 +36,5 @@ require_once LABRL_DIR . 'includes/Autoloader.php';
 \LabReflist\Autoloader::register( 'LabReflist\\', LABRL_DIR . 'includes/' );
 
 register_activation_hook( __FILE__, array( \LabReflist\Activator::class, 'activate' ) );
+register_deactivation_hook( __FILE__, array( \LabReflist\Activator::class, 'deactivate' ) );
 add_action( 'plugins_loaded', array( \LabReflist\Plugin::class, 'boot' ) );

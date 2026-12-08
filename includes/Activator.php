@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace LabReflist;
 
+use LabReflist\Cron\Runner;
+
 /**
  * Capabilities are stored per site. On multisite, sites get them lazily on their first admin page load
  * (ensure_caps() on admin_init), so network activation does not have to loop through every site.
@@ -27,6 +29,14 @@ final class Activator {
 	 */
 	public static function activate(): void {
 		self::grant_caps();
+		Runner::schedule();
+	}
+
+	/**
+	 * Deactivation hook: stops background refreshes. Lists and settings are kept.
+	 */
+	public static function deactivate(): void {
+		Runner::unschedule();
 	}
 
 	/**
