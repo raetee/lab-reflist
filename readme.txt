@@ -14,7 +14,11 @@ Show lists of scientific references on your site, each generated from a saved Eu
 
 Lab Reflist shows publication lists for research groups. Each list comes from a saved literature search (a Boolean query) in Europe PMC or PubMed, refined with lists of papers to always include or exclude. Results are fetched in the background and cached, so visitors never wait for an external service.
 
-This is an early development version (0.1.0). It contains the data layer and a developer debug page (Tools → Lab Reflist debug) only.
+This is an early development version (0.1.0). Lists are managed under Reference Lists in the admin menu and shown on a page with the shortcode [lab_reflist list="your-list-slug"]. The block editor block comes in a later version.
+
+= Background refreshes and WP-Cron =
+
+Lists are refreshed in the background by WP-Cron, which WordPress runs when someone visits the site. On a site with few visitors a refresh can be late. If your host lets you, add a server cron job that requests https://your-site/wp-cron.php every 15 minutes or so. A list is also refreshed straight after it is saved, and the "Refresh now" link on the Reference Lists screen refreshes one immediately. If a refresh fails, the previous results stay on the page and the plugin tries again later, waiting longer after each failure (from 15 minutes up to 7 days).
 
 == External services ==
 
@@ -22,7 +26,7 @@ This plugin connects to the literature database chosen for each list. It sends n
 
 **Europe PMC REST API** (EMBL-EBI), https://europepmc.org/
 * What is sent: the search query of the list, the site address and the contact email from the plugin settings (in the User-Agent header).
-* When: when a list is saved, previewed or refreshed (manually or on its schedule), and when the debug page runs a search.
+* When: when a list is saved, previewed or refreshed (manually, after saving, or on its schedule). Page views never contact these services: they show the stored results.
 * Terms of use: https://www.ebi.ac.uk/about/terms-of-use
 * Privacy notice: https://www.ebi.ac.uk/data-protection/privacy-notice/embl-ebi-public-website/
 
@@ -35,4 +39,4 @@ This plugin connects to the literature database chosen for each list. It sends n
 == Changelog ==
 
 = 0.1.0 =
-* Development version: data sources (Europe PMC, PubMed), normalised records, debug page.
+* Development version: reference lists with Europe PMC and PubMed sources, background refresh, [lab_reflist] shortcode.

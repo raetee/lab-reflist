@@ -8,8 +8,8 @@ Standing conventions for Claude Code sessions on this repository. `SPEC.md` is t
 |---|---|---|
 | 0 | Plan, API verification, decisions, CLAUDE.md | Approved 2026-12-07 |
 | 1 | Skeleton, autoloader, sources, normaliser, fixtures, unit tests, CI | Approved 2026-12-07 |
-| 2 | Admin: CPT, list table, edit screen, REST preview, query helper, help, settings, capabilities | **Done, awaiting approval** |
-| 3 | Stored results, HTML cache, cron, shortcode, templates, CSS | Not started |
+| 2 | Admin: CPT, list table, edit screen, REST preview, query helper, help, settings, capabilities | Approved 2026-12-07 |
+| 3 | Stored results, HTML cache, cron, shortcode, templates, CSS | Done, awaiting approval |
 | 4 | Block, i18n, uninstall, readme.txt, blueprint, release ZIP, Plugin Check, a11y | Not started |
 | 5 | Staging install support, user guide | Not started |
 
@@ -69,6 +69,7 @@ Every global identifier must carry one of these prefixes.
 Node.js LTS is installed (v26.14.0, at `C:\Program Files\nodejs`). Shells started before the install may lack it on PATH. In PowerShell, run `$env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")` first. GitHub CLI is at `C:\Program Files\GitHub CLI\gh.exe` and signed in as `raetee`. The repo is `raetee/lab-reflist` (public).
 
 - Run the plugin locally: `npx @wp-playground/cli@latest server --port=9400 --login --mount-dir . /wordpress/wp-content/plugins/lab-reflist`. Use `--mount-dir` rather than `--auto-mount`, which names the folder after the checkout. `.claude/launch.json` has this as the `playground` preview. Outbound HTTP to Europe PMC/NCBI works in Playground with no extra flags (verified 2026-12-07).
+- With `--login`, Playground signs in every visitor. To view a page logged out, send its cookie: `curl -b "playground_auto_login_already_happened=1" http://127.0.0.1:9400/page/`. WP-Cron never fires by itself in Playground CLI; test background refreshes on staging.
 - Quick local syntax/class-load check without installing PHP: `npx @wp-playground/cli@latest php --php 8.1 --wordpress-install-mode do-not-attempt-installing --mount-dir <repo> /repo -- /repo/<script>.php`. Put `--` before the script path, because `--mount-dir` swallows the following arguments.
 - Lint, static analysis, tests and Plugin Check: push, then `gh run watch <id> --repo raetee/lab-reflist`, and `gh run view --job <id> --log-failed`.
 - Re-fetch fixtures: `powershell -ExecutionPolicy Bypass -File tests/fixtures/fetch-fixtures.ps1`.
