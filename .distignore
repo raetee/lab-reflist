@@ -1,0 +1,21 @@
+# Files and folders left out of the installable plugin ZIP (and the Plugin Check run).
+/.git
+/.github
+/.gitattributes
+/.gitignore
+/.distignore
+/.phpunit.cache
+/build
+/docs
+/node_modules
+/tests
+/vendor
+/CLAUDE.md
+/SPEC.md
+/README.md
+/composer.json
+/composer.lock
+/phpcs.xml.dist
+/phpstan.neon.dist
+/phpunit.xml.dist
+/blueprint.json
