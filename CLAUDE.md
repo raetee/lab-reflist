@@ -6,8 +6,8 @@ Standing conventions for Claude Code sessions on this repository. `SPEC.md` is t
 
 | Phase | Scope | Status |
 |---|---|---|
-| 0 | Plan, API verification, decisions, CLAUDE.md | **Done, awaiting approval** |
-| 1 | Skeleton, autoloader, sources, normaliser, fixtures, unit tests, CI | Not started |
+| 0 | Plan, API verification, decisions, CLAUDE.md | Approved 2026-12-07 |
+| 1 | Skeleton, autoloader, sources, normaliser, fixtures, unit tests, CI | **Done, awaiting approval** |
 | 2 | Admin: CPT, list table, edit screen, REST preview, query helper, help, settings, capabilities | Not started |
 | 3 | Stored results, HTML cache, cron, shortcode, templates, CSS | Not started |
 | 4 | Block, i18n, uninstall, readme.txt, blueprint, release ZIP, Plugin Check, a11y | Not started |
@@ -66,12 +66,19 @@ Every global identifier must carry one of these prefixes.
 
 ## Commands
 
-Commands marked † need Node.js LTS installed.
+Node.js LTS is installed (v26.14.0, at `C:\Program Files\nodejs`). Shells started before the install may lack it on PATH. In PowerShell, run `$env:Path = [Environment]::GetEnvironmentVariable("Path","Machine") + ";" + [Environment]::GetEnvironmentVariable("Path","User")` first. GitHub CLI is at `C:\Program Files\GitHub CLI\gh.exe` and signed in as `raetee`. The repo is `raetee/lab-reflist` (public).
 
-- † Run the plugin locally: `npx @wp-playground/cli@latest server --auto-mount` (run from the repo root; prints a localhost URL).
-- † Try the blueprint: `npx @wp-playground/cli@latest server --auto-mount --blueprint=blueprint.json`.
-- Lint, static analysis, tests and Plugin Check: push to GitHub and read the Actions tab (`.github/workflows/ci.yml`).
-- Release ZIP: push a tag `vX.Y.Z` (`.github/workflows/release.yml` builds it using `.distignore`).
+- Run the plugin locally: `npx @wp-playground/cli@latest server --port=9400 --login --mount-dir . /wordpress/wp-content/plugins/lab-reflist`. Use `--mount-dir` rather than `--auto-mount`, which names the folder after the checkout. `.claude/launch.json` has this as the `playground` preview. Outbound HTTP to Europe PMC/NCBI works in Playground with no extra flags (verified 2026-12-07).
+- Quick local syntax/class-load check without installing PHP: `npx @wp-playground/cli@latest php --php 8.1 --wordpress-install-mode do-not-attempt-installing --mount-dir <repo> /repo -- /repo/<script>.php`. Put `--` before the script path, because `--mount-dir` swallows the following arguments.
+- Lint, static analysis, tests and Plugin Check: push, then `gh run watch <id> --repo raetee/lab-reflist`, and `gh run view --job <id> --log-failed`.
+- Re-fetch fixtures: `powershell -ExecutionPolicy Bypass -File tests/fixtures/fetch-fixtures.ps1`.
+- Release ZIP (Phase 4): push a tag `vX.Y.Z` (`.github/workflows/release.yml` builds it using `.distignore`).
+
+## Lessons from CI
+
+- WPCS/Plugin Check `ExceptionNotEscaped`: escape messages when creating exceptions (`esc_html()` doesn't double-encode, so escaping again on output is safe). `throw Helper::make(...)` is still flagged, so helpers that build exceptions must throw them themselves (return type `never`).
+- Full `@param`/`@throws` doc comments are required. `{@inheritDoc}` alone fails PHPCS.
+- No `count()` in loop conditions; no short ternary `?:`; align `=` in consecutive assignments and `=>` in arrays; associative arrays with more than one item go one item per line.
 
 ## Tests
 

@@ -277,3 +277,20 @@ Integration tests against a real WordPress install (`wp-env` / WP test suite) ar
 6. **Refresh on save (R4):** OK to run the refresh straight after saving (with a spinner) instead of inside the save?
 7. **Deferrals (D5):** happy with the defer/simplify list, especially configurable roles (R8) and fewer filters (R9)?
 8. **Licence holder:** whose name goes in the GPL copyright line: yours, the lab's, or the institution's?
+
+---
+
+## 7. Decisions confirmed by the developer (2026-12-07)
+
+Name "Lab Reflist" kept. Public GitHub repo `raetee/lab-reflist`. Copyright holder: raetee. Refresh straight after save, with a spinner (R4). Deferral list (D5) accepted.
+
+## 8. Findings during Phase 1 (2026-12-07)
+
+1. **PubMed silently drops unknown terms.** `zzyzxqwv q[au]` was searched as `q[Author]` and gave 13 unrelated hits. The plugin turns `errorlist.phrasesnotfound` into a visible warning. Phase 2 should show it prominently in the preview, and Phase 3 should decide whether a refresh with this warning may replace stored results. Suggestion: no, keep the old results and flag the list.
+2. **NCBI error bodies are invalid JSON** (raw line breaks inside strings). The decoder now tolerates this.
+3. **A plain PubMed name search also matches investigators.** `lochmuller h` becomes `lochmuller h[Author] OR lochmuller h[Investigator]` (750 hits vs 727 for `[au]`). Help text should recommend `[au]`.
+4. **The reference page's order is not "publication date, newest first".** The old plugin's 11 items match PubMed's default ("most recent" = date added to PubMed), not `sort=pub_date`. `pub_date` puts a 2027-dated paper and an older online-first paper first. To consider in Phase 3: offer "date added" as a sort option for PubMed lists, or accept the difference.
+5. **Europe PMC lags PubMed for new PMCIDs** by days to weeks. **Europe PMC fills article numbers** (e.g. `966`, `ddag102`) where PubMed's `pages` is empty, so Europe PMC citations are slightly more complete.
+6. **Titles can contain a literal `<`** after entity decoding (e.g. "2-&lt;4-Year-Old Boys" becomes "2-<4-Year-Old"). Phase 3 rendering must keep this text when sanitising (a test case exists in the 2026 fixture).
+7. **Speed in Playground:** Europe PMC 17 s for 11 records (the server is slow even for small pages); PubMed 2 s.
+8. **The old plugin's markup** (for comparison in Phase 5): `<p><b>Authors <i>et al.</i>.</b> Title. <i>Journal.</i> 2026.12 (1) <a>PMID:…</a></p>`. It has stray punctuation, no DOI links, and the volume is glued to the year.
