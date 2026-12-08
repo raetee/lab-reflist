@@ -2,7 +2,7 @@
 
 All notable changes to Lab Reflist. The user-facing summary is also in the `== Changelog ==` section of [readme.txt](readme.txt).
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-08)
 
 First version.
 
