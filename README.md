@@ -35,6 +35,11 @@ node tools/build-blueprints.mjs
 
 This writes `blueprint.json` (local: activates the mounted plugin) and `.wordpress-org/blueprints/blueprint.json` (online: installs the plugin from GitHub).
 
+## Staging test and user guide
+
+- [docs/staging-test.md](docs/staging-test.md): installing the ZIP on the staging site and checking it against the acceptance criteria, including a comparison with the current live publications list.
+- The user guide for list editors is built into the plugin: **Reference Lists → Help** ("Using reference lists", then "Writing queries").
+
 ## Checks
 
 PHPCS (WordPress Coding Standards), PHPStan, PHPUnit (PHP 8.1–8.5), the translation template and WordPress Plugin Check run on GitHub Actions for every push. Results are on the [Actions tab](https://github.com/raetee/lab-reflist/actions). The translation template (`lab-reflist.pot`) can be downloaded from each run's artifacts and is included in release ZIPs.
