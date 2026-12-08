@@ -4,3 +4,4 @@
 .labrl-ref__links{font-size:.875em}
 .labrl-year-heading{margin:1.25em 0 .5em}
 .labrl-more>summary{cursor:pointer;margin:.5em 0}
+.labrl-more>summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
