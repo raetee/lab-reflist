@@ -200,6 +200,7 @@ final class ListEditor {
 			</span>
 			<?php /* translators: %s: maximum number of results allowed in Settings. */ ?>
 			<p class="description"><?php echo esc_html( sprintf( __( 'Up to %s (set by an administrator in Settings).', 'lab-reflist' ), number_format_i18n( Options::max_results_cap() ) ) ); ?></p>
+			<p class="description"><?php esc_html_e( 'The sort also decides which papers are kept when the database finds more than "Maximum results". With "Publication date, newest first" you keep the most recent papers. "Date added to the database" keeps the papers the database added most recently, which can include older papers and leave gaps in recent years.', 'lab-reflist' ); ?></p>
 		</div>
 		<?php
 	}
@@ -355,6 +356,27 @@ final class ListEditor {
 			<p class="description"><?php esc_html_e( 'Leave empty for "View all on Europe PMC" or "View all on PubMed", matching the source.', 'lab-reflist' ); ?></p>
 		</div>
 		<?php
+	}
+
+	/**
+	 * "Stored results" text for the status panel. Says when the database found more papers than the
+	 * list keeps, because then the oldest year shown (or, sorted by date added, any year) is incomplete.
+	 *
+	 * @param int $stored      Records stored.
+	 * @param int $total_hits  Records the database found for the query.
+	 * @param int $max_results The list's "Maximum results".
+	 */
+	public static function stored_text( int $stored, int $total_hits, int $max_results ): string {
+		$text = number_format_i18n( $stored );
+		if ( $total_hits > $max_results ) {
+			$text .= ' ' . sprintf(
+				/* translators: 1: maximum results, 2: number of papers the database found. */
+				__( '(the first %1$s of %2$s found; raise "Maximum results" to keep more)', 'lab-reflist' ),
+				number_format_i18n( $max_results ),
+				number_format_i18n( $total_hits )
+			);
+		}
+		return $text;
 	}
 
 	/**
@@ -549,7 +571,7 @@ final class ListEditor {
 		);
 		$rows[] = array(
 			__( 'Stored results', 'lab-reflist' ),
-			esc_html( ResultStore::has_results( $post_id ) ? number_format_i18n( count( ResultStore::records( $post_id ) ) ) : '—' ),
+			esc_html( ResultStore::has_results( $post_id ) ? self::stored_text( count( ResultStore::records( $post_id ) ), (int) ( $meta['total_hits'] ?? 0 ), (int) PostType::settings( $post_id )->get( 'max_results' ) ) : '—' ),
 		);
 
 		$next = Runner::next_refresh( $post_id );
