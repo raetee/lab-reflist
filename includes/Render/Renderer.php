@@ -39,31 +39,33 @@ final class Renderer {
 	}
 
 	/**
-	 * Display options for a list: its saved settings with overrides on top.
+	 * Display options for one view of a list (the default view if the slug is unknown).
 	 *
-	 * @param ListSettings         $settings  List settings.
-	 * @param array<string, mixed> $overrides From ShortcodeAtts::parse() or the block.
+	 * @param ListSettings $settings List settings.
+	 * @param string       $view     View slug; '' for the default view.
 	 * @return array<string, mixed>
 	 */
-	public static function display_options( ListSettings $settings, array $overrides ): array {
-		$values  = $settings->to_array();
+	public static function display_options( ListSettings $settings, string $view = '' ): array {
+		$values  = $settings->view( $view ) ?? (array) $settings->view( '' );
 		$display = array_intersect_key( $values, ListSettings::display_defaults() );
+		$from    = $values['years_from'];
+		$to      = $values['years_to'];
 
-		$display['search_link_text'] = (string) $values['search_link_text'];
+		$display['search_link_text'] = (string) $settings->get( 'search_link_text' );
 		$display['highlight']        = $settings->highlight_names();
-		$display['limit']            = 0;
-		$display['years']            = null;
+		$display['limit']            = (int) $values['limit'];
+		$display['years']            = null === $from && null === $to ? null : array( (int) ( $from ?? 0 ), (int) ( $to ?? 9999 ) );
 
-		return array_merge( $display, array_intersect_key( $overrides, $display ) );
+		return $display;
 	}
 
 	/**
 	 * HTML for a list.
 	 *
-	 * @param \WP_Post             $list_post List post.
-	 * @param array<string, mixed> $overrides Display overrides.
+	 * @param \WP_Post $list_post List post.
+	 * @param string   $view      View slug; '' for the default view.
 	 */
-	public static function render( \WP_Post $list_post, array $overrides = array() ): string {
+	public static function render( \WP_Post $list_post, string $view = '' ): string {
 		if ( ! ResultStore::has_results( $list_post->ID ) ) {
 			Runner::schedule_single( $list_post->ID );
 			if ( current_user_can( Activator::CAP ) ) {
@@ -72,7 +74,7 @@ final class Renderer {
 			return '<!-- lab-reflist: no results yet -->';
 		}
 
-		$display = self::display_options( PostType::settings( $list_post->ID ), $overrides );
+		$display = self::display_options( PostType::settings( $list_post->ID ), $view );
 		self::enqueue_style();
 
 		$key  = HtmlCache::key( $list_post->ID, $display );

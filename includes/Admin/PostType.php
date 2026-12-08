@@ -108,9 +108,11 @@ final class PostType {
 	 * The shortcode for a slug.
 	 *
 	 * @param string $slug List slug.
+	 * @param string $view View slug; '' for the default view.
 	 */
-	public static function shortcode( string $slug ): string {
-		return '[lab_reflist list="' . $slug . '"]';
+	public static function shortcode( string $slug, string $view = '' ): string {
+		$view_att = '' === $view ? '' : ' view="' . $view . '"';
+		return '[lab_reflist list="' . $slug . '"' . $view_att . ']';
 	}
 
 	/**
@@ -138,6 +140,12 @@ final class PostType {
 			}
 			$lines = array();
 			foreach ( $values as $key => $value ) {
+				if ( 'views' === $key && is_array( $value ) ) {
+					foreach ( $value as $view ) {
+						$lines[] = 'view: ' . self::view_summary( is_array( $view ) ? $view : array() );
+					}
+					continue;
+				}
 				if ( is_array( $value ) ) {
 					$value = implode( ', ', array_map( 'strval', $value ) );
 				} elseif ( is_bool( $value ) ) {
@@ -160,5 +168,26 @@ final class PostType {
 			);
 		}
 		return $fields;
+	}
+
+	/**
+	 * One view as a line of text for the revision comparison, e.g. "Home page (home-page) layout=ul …".
+	 *
+	 * @param array<mixed> $view Stored view.
+	 */
+	public static function view_summary( array $view ): string {
+		$name  = is_scalar( $view['name'] ?? null ) ? (string) $view['name'] : '';
+		$slug  = is_scalar( $view['slug'] ?? null ) ? (string) $view['slug'] : '';
+		$parts = array();
+		foreach ( $view as $key => $value ) {
+			if ( 'name' === $key || 'slug' === $key || ! ( is_scalar( $value ) || null === $value ) ) {
+				continue;
+			}
+			if ( is_bool( $value ) ) {
+				$value = $value ? 'yes' : 'no';
+			}
+			$parts[] = $key . '=' . (string) $value;
+		}
+		return trim( $name . ' (' . $slug . ') ' . implode( ' ', $parts ) );
 	}
 }

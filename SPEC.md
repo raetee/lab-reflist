@@ -85,6 +85,13 @@ Group fields into clear meta boxes. Use sensible defaults so a new list needs on
 - Links per reference: **DOI** (on), **Europe PMC** (on), **PubMed** (on when a PMID exists). Optional: open-access badge (off), citation count (off).
 - "View full search" link: on/off, link text (default "View all on Europe PMC" or "View all on PubMed" to match the source) and target database. The link reproduces the list's query on the database's own website.
 
+**Views** (changed 2026-12-08: replaces per-page shortcode attribute overrides)
+- All display settings live on the list's edit screen; pages cannot override them. This keeps one place to look and avoids conflicting instructions.
+- A list has a **default view** and up to 10 **named views** (e.g. "Home page": 5 items, no year headings). Each view has a name, a slug (suggested from the name, unique within the list, `default` reserved) and its own copy of the per-view settings: authors shown, layout, year headings, initially show, links, badges, "View full search" on/off, plus **show at most N** (0 = all) and a **year range** applied as a display filter on the stored results.
+- Highlight names and the "View full search" link text are shared by all views of a list.
+- All views use the list's one stored result set, so adding a view never adds a database search.
+- The edit screen shows the shortcode for each view, with a copy button.
+
 **Refresh**
 - Refresh interval: inherit global default (daily) | 6 h | 12 h | daily | weekly.
 - Read-only status panel: last successful refresh, number of results, last error (if any), next scheduled refresh, **Refresh now** button.
@@ -191,13 +198,13 @@ Design goal: **a front-end page view never makes an external HTTP request** and 
 ```
 The shortcode tag `lab_reflist` is fixed (prefixed to avoid clashes with other plugins). The `list` value is the user-defined slug of a saved list (section 3.2), i.e. the label for one particular query's output; `team` is only an example.
 
-Optional attribute overrides, all falling back to the list's saved settings: `limit` (max shown), `show` (initially shown before the toggle), `layout` (`ol|ul|p`), `group_by_year` (`yes|no`), `years` (e.g. `2020-2026`, applied as a display filter on stored results), `highlight` (comma-separated names), `links` (e.g. `doi,europepmc,pubmed`), `search_link` (`yes|no`), `search_link_text`.
+One optional attribute, `view`, picks a named view of the list (section 3.2): `[lab_reflist list="team" view="home-page"]`. Without it the default view is shown. An unknown view shows the default view, with a notice for logged-in list managers. There are no other display attributes (changed 2026-12-08); any other attribute is ignored, and list managers see a notice saying the display is set in the list's views.
 
 Must work inside page-builder text/HTML modules (Beaver Builder in particular), classic editor and block editor.
 
 ### 7.2 Dynamic block
 
-A server-rendered block (`block.json`, apiVersion 3) with a list picker and the main display overrides in the sidebar, rendering through the same PHP renderer as the shortcode. Prefer plain JavaScript using WordPress's global packages (no build step). If a build step proves necessary, use `@wordpress/scripts`, commit the built files, and document the rebuild command.
+A server-rendered block (`block.json`, apiVersion 3) with a list picker and a view picker in the sidebar (no display overrides), rendering through the same PHP renderer as the shortcode. Prefer plain JavaScript using WordPress's global packages (no build step). If a build step proves necessary, use `@wordpress/scripts`, commit the built files, and document the rebuild command.
 
 ### 7.3 Citation format (NLM/Vancouver style)
 
@@ -225,7 +232,7 @@ Smith J, Jones AB, Lochmüller H, et al. Title of the article. J Neuromuscul Dis
 ### 8.2 Code quality
 - Namespaced classes under `LabReflist\`, with a small built-in PSR-4 autoloader (no runtime Composer). Unique prefix for every global (options, meta keys, hooks, CPT, REST namespace, handles).
 - Clear separation: `Admin/`, `Sources/`, `Cache/`, `Render/`, `Rest/`, `Cron/`, `Block/`.
-- **WordPress Coding Standards** (PHPCS with WPCS), **PHPStan** (with WordPress stubs) at a reasonable level, and **PHPUnit** unit tests for the parts that do not need WordPress: source response parsing (using saved JSON/XML **fixtures** of real API responses), normalisation, citation formatting, author highlighting, ID-list parsing, query-helper output for both syntaxes, shortcode attribute parsing. Use Brain Monkey or similar for unit tests that touch WP functions.
+- **WordPress Coding Standards** (PHPCS with WPCS), **PHPStan** (with WordPress stubs) at a reasonable level, and **PHPUnit** unit tests for the parts that do not need WordPress: source response parsing (using saved JSON/XML **fixtures** of real API responses), normalisation, citation formatting, author highlighting, ID-list parsing, query-helper output for both syntaxes, view settings sanitising. Use Brain Monkey or similar for unit tests that touch WP functions.
 - Security: sanitise all input, escape all output (late escaping), nonces on every form/action, capability checks on every admin page, action and REST route, `$wpdb` only with prepared statements (avoid direct DB access where core APIs suffice).
 - Accessibility: proper labels, keyboard-operable admin UI, visible focus, meaningful link text, headings in the correct order.
 
@@ -270,7 +277,7 @@ lab-reflist/
 ## 10. Acceptance criteria (v1)
 
 1. An editor can create a list, use the query helper to draft an author query, test it, exclude two wrong papers from the preview, save, and paste the shortcode into a Beaver Builder module. The page shows a correctly formatted list.
-2. Shortcode attribute overrides (e.g. `[lab_reflist list="team" limit="50" layout="p"]`) work, and an unknown list slug produces no output for visitors and a clear notice for logged-in list managers.
+2. Named views (e.g. `[lab_reflist list="team" view="home-page"]`) show the list with that view's settings, and an unknown list slug produces no output for visitors and a clear notice for logged-in list managers.
 3. With the external API unreachable, pages still render the last good results, and the admin shows the error.
 4. Front-end render of a 200-reference list from cache adds no external requests and only a few milliseconds.
 5. Both sources produce equivalent-looking citations for the same papers.

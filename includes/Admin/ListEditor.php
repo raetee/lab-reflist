@@ -293,9 +293,57 @@ final class ListEditor {
 	 * @param \WP_Post $post Post.
 	 */
 	public static function box_display( \WP_Post $post ): void {
-		$s = PostType::settings( $post->ID );
-		self::display_fields( 'labrl', $s->to_array(), 'labrl-d' );
+		$s     = PostType::settings( $post->ID );
+		$slug  = $post->post_name;
+		$views = $s->views();
 		?>
+		<p class="description labrl-intro"><?php esc_html_e( 'How the list looks on your pages. The default view is used by the plain shortcode. Add more views for other pages, e.g. a short list for the home page: each view has its own shortcode, and all views share the same search results.', 'lab-reflist' ); ?></p>
+
+		<h3 class="labrl-subhead"><?php esc_html_e( 'Default view', 'lab-reflist' ); ?></h3>
+		<?php if ( '' !== $slug ) : ?>
+			<div class="labrl-field">
+				<span class="labrl-label"><?php esc_html_e( 'Shortcode', 'lab-reflist' ); ?></span>
+				<?php ListTable::shortcode_html( $slug ); ?>
+			</div>
+		<?php endif; ?>
+		<?php
+		self::display_fields( 'labrl', $s->to_array(), 'labrl-d' );
+		self::view_filter_fields( 'labrl', $s->to_array(), 'labrl-d' );
+		?>
+
+		<h3 class="labrl-subhead"><?php esc_html_e( 'Other views', 'lab-reflist' ); ?></h3>
+		<?php if ( array() === $views ) : ?>
+			<p class="description"><?php esc_html_e( 'No other views yet.', 'lab-reflist' ); ?></p>
+		<?php endif; ?>
+		<?php foreach ( $views as $i => $view ) : ?>
+			<details class="labrl-view">
+				<summary>
+					<?php echo esc_html( (string) $view['name'] ); ?>
+					<?php if ( '' !== $slug ) : ?>
+						<code><?php echo esc_html( PostType::shortcode( $slug, (string) $view['slug'] ) ); ?></code>
+					<?php endif; ?>
+				</summary>
+				<?php self::view_fields( 'labrl[views][' . $i . ']', $view, 'labrl-v' . $i, $slug, true ); ?>
+			</details>
+		<?php endforeach; ?>
+		<?php if ( count( $views ) < ListSettings::MAX_VIEWS ) : ?>
+			<details class="labrl-view">
+				<summary><?php esc_html_e( 'Add a view', 'lab-reflist' ); ?></summary>
+				<?php
+				$fresh = array_merge(
+					(array) $s->view( '' ),
+					array(
+						'name' => '',
+						'slug' => '',
+					)
+				);
+
+				self::view_fields( 'labrl[views][new]', $fresh, 'labrl-vnew', $slug, false );
+				?>
+			</details>
+		<?php endif; ?>
+
+		<h3 class="labrl-subhead"><?php esc_html_e( 'Shared by all views', 'lab-reflist' ); ?></h3>
 		<div class="labrl-field">
 			<label for="labrl-highlight"><?php esc_html_e( 'Highlight author names (one per line)', 'lab-reflist' ); ?></label>
 			<textarea id="labrl-highlight" name="labrl[highlight]" rows="3" class="regular-text" aria-describedby="labrl-highlight-help"><?php echo esc_textarea( (string) $s->get( 'highlight' ) ); ?></textarea>
@@ -305,6 +353,83 @@ final class ListEditor {
 			<label for="labrl-search-text"><?php esc_html_e( '"View full search" link text', 'lab-reflist' ); ?></label>
 			<input type="text" id="labrl-search-text" name="labrl[search_link_text]" class="regular-text" value="<?php echo esc_attr( (string) $s->get( 'search_link_text' ) ); ?>" placeholder="<?php esc_attr_e( 'View all on Europe PMC', 'lab-reflist' ); ?>">
 			<p class="description"><?php esc_html_e( 'Leave empty for "View all on Europe PMC" or "View all on PubMed", matching the source.', 'lab-reflist' ); ?></p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Fields of one named view: name, slug, display options, item cap and years, and (for an existing
+	 * view) its shortcode and a delete checkbox.
+	 *
+	 * @param string               $name_prefix Form name prefix, e.g. "labrl[views][0]".
+	 * @param array<string, mixed> $view        The view's values.
+	 * @param string               $id_prefix   HTML id prefix.
+	 * @param string               $list_slug   The list's slug ('' before the first save).
+	 * @param bool                 $existing    Whether the view exists (else this is the "Add a view" form).
+	 */
+	private static function view_fields( string $name_prefix, array $view, string $id_prefix, string $list_slug, bool $existing ): void {
+		?>
+		<div class="labrl-field labrl-inline">
+			<span>
+				<label for="<?php echo esc_attr( $id_prefix . '-name' ); ?>"><?php esc_html_e( 'View name', 'lab-reflist' ); ?></label>
+				<input type="text" class="regular-text" maxlength="100" id="<?php echo esc_attr( $id_prefix . '-name' ); ?>" name="<?php echo esc_attr( $name_prefix . '[name]' ); ?>" value="<?php echo esc_attr( (string) $view['name'] ); ?>">
+			</span>
+			<span>
+				<label for="<?php echo esc_attr( $id_prefix . '-slug' ); ?>"><?php esc_html_e( 'View slug', 'lab-reflist' ); ?></label>
+				<input type="text" class="code" pattern="[a-z0-9\-]+" autocomplete="off" id="<?php echo esc_attr( $id_prefix . '-slug' ); ?>" name="<?php echo esc_attr( $name_prefix . '[slug]' ); ?>" value="<?php echo esc_attr( (string) $view['slug'] ); ?>">
+			</span>
+			<p class="description">
+				<?php
+				if ( $existing ) {
+					esc_html_e( 'The slug is used in the shortcode. If you change it, pages using the old slug show the default view until you update them.', 'lab-reflist' );
+				} else {
+					esc_html_e( 'Enter a name (e.g. "Home page") and click Update to add this view. The slug is suggested from the name if left empty. The settings below start as a copy of the default view.', 'lab-reflist' );
+				}
+				?>
+			</p>
+		</div>
+		<?php if ( $existing && '' !== $list_slug ) : ?>
+			<div class="labrl-field">
+				<span class="labrl-label"><?php esc_html_e( 'Shortcode', 'lab-reflist' ); ?></span>
+				<?php ListTable::shortcode_html( $list_slug, (string) $view['slug'] ); ?>
+			</div>
+		<?php endif; ?>
+		<?php
+		self::display_fields( $name_prefix, $view, $id_prefix );
+		self::view_filter_fields( $name_prefix, $view, $id_prefix );
+		if ( $existing ) {
+			printf(
+				'<p class="labrl-field"><label><input type="checkbox" name="%1$s" value="1"> %2$s</label></p>',
+				esc_attr( $name_prefix . '[delete]' ),
+				esc_html__( 'Delete this view when I click Update', 'lab-reflist' )
+			);
+		}
+	}
+
+	/**
+	 * A view's item cap and year filter.
+	 *
+	 * @param string               $name_prefix Form name prefix.
+	 * @param array<string, mixed> $values      Current values.
+	 * @param string               $id_prefix   HTML id prefix.
+	 */
+	private static function view_filter_fields( string $name_prefix, array $values, string $id_prefix ): void {
+		$fields = array(
+			'limit'      => array( __( 'Show at most', 'lab-reflist' ), 0, 10000 ),
+			'years_from' => array( __( 'Only show years from', 'lab-reflist' ), 1800, 2200 ),
+			'years_to'   => array( __( 'Only show years up to', 'lab-reflist' ), 1800, 2200 ),
+		);
+		?>
+		<div class="labrl-field labrl-inline">
+			<?php foreach ( $fields as $key => $field ) : ?>
+				<span>
+					<label for="<?php echo esc_attr( $id_prefix . '-' . str_replace( '_', '-', $key ) ); ?>"><?php echo esc_html( $field[0] ); ?></label>
+					<input type="number" class="small-text" min="<?php echo esc_attr( (string) $field[1] ); ?>" max="<?php echo esc_attr( (string) $field[2] ); ?>"
+						id="<?php echo esc_attr( $id_prefix . '-' . str_replace( '_', '-', $key ) ); ?>" name="<?php echo esc_attr( $name_prefix . '[' . $key . ']' ); ?>"
+						value="<?php echo esc_attr( (string) ( $values[ $key ] ?? '' ) ); ?>">
+				</span>
+			<?php endforeach; ?>
+			<p class="description"><?php esc_html_e( '"Show at most": 0 shows all stored results. The years only filter what this view shows; to change which papers are fetched, use the year range in the Query box.', 'lab-reflist' ); ?></p>
 		</div>
 		<?php
 	}

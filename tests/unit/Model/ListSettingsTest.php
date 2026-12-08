@@ -152,4 +152,104 @@ final class ListSettingsTest extends TestCase {
 			$this->assertNotSame( $hash, ListSettings::from_stored( array_merge( $base, array( $key => $value ) ), 1000 )->fetch_hash(), $key );
 		}
 	}
+
+	public function test_views_from_input(): void {
+		$s = ListSettings::from_input(
+			array(
+				'query'  => 'q',
+				'layout' => 'ol',
+				'views'  => array(
+					array(
+						'name'       => 'Home page',
+						'slug'       => '',
+						'layout'     => 'ul',
+						'limit'      => '5',
+						'years_from' => '2026',
+						'years_to'   => '2020',
+						'link_doi'   => '1',
+					),
+					array(
+						'name' => 'Home page',
+						'slug' => 'home-page',
+					),
+					array(
+						'name' => 'Default',
+						'slug' => 'default',
+					),
+					array(
+						'name'   => 'Old one',
+						'delete' => '1',
+					),
+					'new' => array(
+						'name' => '',
+						'slug' => '',
+					),
+				),
+			),
+			1000
+		);
+
+		$views = $s->views();
+		$this->assertSame( array( 'home-page', 'home-page-2', 'default-2' ), array_column( $views, 'slug' ), 'Slugs are unique and "default" is reserved; empty and deleted views are dropped' );
+		$this->assertSame( 'Home page', $views[0]['name'] );
+
+		$home = $s->view( 'home-page' );
+		$this->assertNotNull( $home );
+		$this->assertSame( 'ul', $home['layout'] );
+		$this->assertSame( 5, $home['limit'] );
+		$this->assertSame( 2020, $home['years_from'], 'A reversed year range is put in order' );
+		$this->assertSame( 2026, $home['years_to'] );
+		$this->assertTrue( $home['link_doi'] );
+		$this->assertFalse( $home['link_pubmed'], 'An unticked checkbox in a view is off' );
+		$this->assertArrayNotHasKey( 'name', $home );
+
+		$this->assertSame( 'ol', $s->view( '' )['layout'] ?? null );
+		$this->assertSame( $s->view( '' ), $s->view( 'default' ) );
+		$this->assertNull( $s->view( 'nope' ) );
+	}
+
+	public function test_views_are_capped_and_survive_storage(): void {
+		$input = array( 'views' => array() );
+		for ( $i = 1; $i <= ListSettings::MAX_VIEWS + 3; ++$i ) {
+			$input['views'][] = array( 'name' => 'View ' . $i );
+		}
+		$s = ListSettings::from_input( $input, 1000 );
+		$this->assertCount( ListSettings::MAX_VIEWS, $s->views() );
+
+		$again = ListSettings::from_stored( $s->to_array(), 1000 );
+		$this->assertSame( $s->to_array(), $again->to_array() );
+	}
+
+	public function test_stored_view_missing_keys_take_the_default_view(): void {
+		$s = ListSettings::from_stored(
+			array(
+				'layout'        => 'p',
+				'authors_shown' => 3,
+				'views'         => array(
+					array(
+						'name'   => 'Short',
+						'layout' => 'ul',
+					),
+				),
+			),
+			1000
+		);
+		$view = $s->view( 'short' );
+		$this->assertSame( 'ul', $view['layout'] ?? null );
+		$this->assertSame( 3, $view['authors_shown'] ?? null );
+		$this->assertSame( 0, $view['limit'] ?? null );
+	}
+
+	public function test_views_do_not_change_the_fetch_hash(): void {
+		$base = array( 'query' => 'q' );
+		$hash = ListSettings::from_stored( $base, 1000 )->fetch_hash();
+		$with = ListSettings::from_stored( array_merge( $base, array( 'views' => array( array( 'name' => 'Home' ) ), 'limit' => 5 ) ), 1000 );
+		$this->assertSame( $hash, $with->fetch_hash() );
+	}
+
+	public function test_slugify(): void {
+		$this->assertSame( 'home-page', ListSettings::slugify( '  Home Page! ' ) );
+		$this->assertSame( '2024-only', ListSettings::slugify( '2024 only' ) );
+		$this->assertSame( '', ListSettings::slugify( '***' ) );
+	}
 }

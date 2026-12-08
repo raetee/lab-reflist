@@ -14,7 +14,7 @@ Show lists of scientific references on your site, each generated from a saved Eu
 
 Lab Reflist shows publication lists for research groups. Each list comes from a saved literature search (a Boolean query) in Europe PMC or PubMed, refined with lists of papers to always include or exclude. Results are fetched in the background and cached, so visitors never wait for an external service.
 
-This is an early development version (0.1.0). Lists are managed under Reference Lists in the admin menu and shown on a page with the shortcode [lab_reflist list="your-list-slug"]. The block editor block comes in a later version.
+This is an early development version (0.1.0). Lists are managed under Reference Lists in the admin menu and shown on a page with the shortcode [lab_reflist list="your-list-slug"]. A list can have several named views (for example a short one for the home page), each with its own shortcode: [lab_reflist list="your-list-slug" view="home-page"]. The block editor block comes in a later version.
 
 = Background refreshes and WP-Cron =
 
@@ -39,4 +39,4 @@ This plugin connects to the literature database chosen for each list. It sends n
 == Changelog ==
 
 = 0.1.0 =
-* Development version: reference lists with Europe PMC and PubMed sources, background refresh, [lab_reflist] shortcode.
+* Development version: reference lists with Europe PMC and PubMed sources, background refresh, [lab_reflist] shortcode, named views.

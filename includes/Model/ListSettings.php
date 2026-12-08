@@ -25,6 +25,12 @@ final class ListSettings {
 	/** Longest query accepted, in characters. */
 	public const MAX_QUERY = 10000;
 
+	/** Named views per list at most (besides the default view). */
+	public const MAX_VIEWS = 10;
+
+	/** Slug of the default view. */
+	public const DEFAULT_VIEW = 'default';
+
 	private const BOOLEANS = array(
 		'include_preprints',
 		'hide_published_preprints',
@@ -76,6 +82,41 @@ final class ListSettings {
 	}
 
 	/**
+	 * Settings every view has besides the display options: a cap on items shown and a year filter,
+	 * both applied to the stored results when rendering.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function view_filter_defaults(): array {
+		return array(
+			'limit'      => 0,
+			'years_from' => null,
+			'years_to'   => null,
+		);
+	}
+
+	/**
+	 * Keys of one view's settings.
+	 *
+	 * @return array<string>
+	 */
+	public static function view_keys(): array {
+		return array_keys( array_merge( self::display_defaults(), self::view_filter_defaults() ) );
+	}
+
+	/**
+	 * A view slug from text: lower-case letters, digits and hyphens.
+	 *
+	 * @param string $text Text (a name or a slug).
+	 */
+	public static function slugify( string $text ): string {
+		if ( function_exists( 'remove_accents' ) ) {
+			$text = remove_accents( $text );
+		}
+		return trim( (string) preg_replace( '/[^a-z0-9]+/', '-', strtolower( $text ) ), '-' );
+	}
+
+	/**
 	 * Defaults for a new list.
 	 *
 	 * @param array<string, mixed> $display Global display defaults (Options::all()['display']).
@@ -100,7 +141,9 @@ final class ListSettings {
 				'highlight'                => '',
 				'search_link_text'         => '',
 				'refresh'                  => 'inherit',
+				'views'                    => array(),
 			),
+			self::view_filter_defaults(),
 			self::sanitize_display( array_merge( self::display_defaults(), $display ) )
 		);
 	}
@@ -115,6 +158,18 @@ final class ListSettings {
 		foreach ( self::BOOLEANS as $key ) {
 			$input[ $key ] = ! empty( $input[ $key ] );
 		}
+		$views = is_array( $input['views'] ?? null ) ? $input['views'] : array();
+		foreach ( $views as $i => $view ) {
+			if ( ! is_array( $view ) ) {
+				continue;
+			}
+			foreach ( self::display_defaults() as $key => $default ) {
+				if ( is_bool( $default ) ) {
+					$views[ $i ][ $key ] = ! empty( $view[ $key ] );
+				}
+			}
+		}
+		$input['views'] = $views;
 		return new self( self::sanitize( array_merge( self::defaults(), $input ), $max_cap ) );
 	}
 
@@ -152,6 +207,71 @@ final class ListSettings {
 	}
 
 	/**
+	 * Sanitises one view's settings: display options plus the item cap and year filter.
+	 *
+	 * @param array<string, mixed> $in       Input.
+	 * @param array<string, mixed> $fallback Values for missing keys (the default view's).
+	 * @return array<string, mixed>
+	 */
+	private static function sanitize_view( array $in, array $fallback ): array {
+		$in   = array_merge( $fallback, $in );
+		$out  = self::sanitize_display( $in );
+		$from = self::year( $in['years_from'] ?? null );
+		$to   = self::year( $in['years_to'] ?? null );
+		if ( null !== $from && null !== $to && $from > $to ) {
+			[ $from, $to ] = array( $to, $from );
+		}
+
+		$out['limit']      = self::int_between( $in['limit'] ?? 0, 0, 10000, 0 );
+		$out['years_from'] = $from;
+		$out['years_to']   = $to;
+
+		return $out;
+	}
+
+	/**
+	 * Sanitises the named views. A view without a name, or marked for deletion, is dropped. Slugs come
+	 * from the slug field or the name, and are made unique ("default" is reserved).
+	 *
+	 * @param mixed                $views        Input.
+	 * @param array<string, mixed> $default_view The default view's sanitised settings.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function sanitize_views( $views, array $default_view ): array {
+		$out   = array();
+		$taken = array( self::DEFAULT_VIEW => true );
+		foreach ( is_array( $views ) ? $views : array() as $view ) {
+			if ( ! is_array( $view ) || ! empty( $view['delete'] ) ) {
+				continue;
+			}
+			$name = sanitize_text_field( (string) ( is_scalar( $view['name'] ?? null ) ? $view['name'] : '' ) );
+			if ( '' === $name ) {
+				continue;
+			}
+			$base = self::slugify( (string) ( is_scalar( $view['slug'] ?? null ) ? $view['slug'] : '' ) );
+			$base = '' !== $base ? $base : self::slugify( $name );
+			$base = '' !== $base ? $base : 'view';
+			$slug = $base;
+			for ( $n = 2; isset( $taken[ $slug ] ); ++$n ) {
+				$slug = $base . '-' . $n;
+			}
+			$taken[ $slug ] = true;
+
+			$out[] = array_merge(
+				array(
+					'name' => mb_substr( $name, 0, 100 ),
+					'slug' => $slug,
+				),
+				self::sanitize_view( $view, $default_view )
+			);
+			if ( self::MAX_VIEWS === count( $out ) ) {
+				break;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Full sanitisation of an already-merged array.
 	 *
 	 * @param array<string, mixed> $in      Input merged over defaults.
@@ -159,7 +279,8 @@ final class ListSettings {
 	 * @return array<string, mixed>
 	 */
 	private static function sanitize( array $in, int $max_cap ): array {
-		$out = self::sanitize_display( $in );
+		$out          = self::sanitize_view( $in, array() );
+		$out['views'] = self::sanitize_views( $in['views'] ?? array(), $out );
 
 		$out['notes']               = self::text_block( $in['notes'] ?? '', 5000 );
 		$out['source']              = in_array( $in['source'] ?? '', self::SOURCES, true ) ? $in['source'] : 'europepmc';
@@ -199,6 +320,34 @@ final class ListSettings {
 	 */
 	public function to_array(): array {
 		return $this->values;
+	}
+
+	/**
+	 * The named views (name, slug and settings), in order.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	public function views(): array {
+		return $this->values['views'];
+	}
+
+	/**
+	 * One view's settings (see view_keys()). '' or "default" is the default view; null if no view
+	 * has this slug.
+	 *
+	 * @param string $slug View slug.
+	 * @return array<string, mixed>|null
+	 */
+	public function view( string $slug ): ?array {
+		if ( '' === $slug || self::DEFAULT_VIEW === $slug ) {
+			return array_intersect_key( $this->values, array_flip( self::view_keys() ) );
+		}
+		foreach ( $this->values['views'] as $view ) {
+			if ( $view['slug'] === $slug ) {
+				return array_intersect_key( $view, array_flip( self::view_keys() ) );
+			}
+		}
+		return null;
 	}
 
 	/**

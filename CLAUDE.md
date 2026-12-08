@@ -40,7 +40,7 @@ Stop at the end of every phase. Summarise what was built and how to test it, the
 | Custom post type | `labrl_list` |
 | Capability | `manage_labrl_lists` |
 | REST namespace | `lab-reflist/v1` |
-| Shortcode | `lab_reflist` (attribute `list="slug"`) |
+| Shortcode | `lab_reflist` (attributes `list="slug"`, optional `view="view-slug"`) |
 | Block name | `lab-reflist/list` |
 | CSS classes | BEM, root `labrl-` (`labrl-list`, `labrl-ref__title`, …) |
 | Theme template override folder | `{theme}/lab-reflist/` |

@@ -144,38 +144,44 @@ final class RendererTest extends TestCase {
 		$this->assertSame( array(), Renderer::groups( array(), true, 1 ) );
 	}
 
-	public function test_display_options_take_only_known_overrides(): void {
+	public function test_display_options_for_a_named_view(): void {
 		$settings = ListSettings::from_stored(
 			array(
-				'layout'       => 'ol',
-				'highlight'    => 'Lochmüller H',
-				'initial_show' => 10,
+				'layout'           => 'ol',
+				'highlight'        => 'Lochmüller H',
+				'initial_show'     => 10,
+				'search_link_text' => 'More',
+				'views'            => array(
+					array(
+						'name'       => 'Home page',
+						'layout'     => 'ul',
+						'limit'      => 3,
+						'years_from' => 2020,
+					),
+				),
 			),
 			1000
 		);
-		$display  = Renderer::display_options(
-			$settings,
-			array(
-				'layout'      => 'ul',
-				'limit'       => 3,
-				'years'       => array( 2020, 2026 ),
-				'query'       => 'injected',
-				'max_results' => 9999,
-			)
-		);
+
+		$display = Renderer::display_options( $settings, 'home-page' );
 		$this->assertSame( 'ul', $display['layout'] );
 		$this->assertSame( 3, $display['limit'] );
-		$this->assertSame( array( 2020, 2026 ), $display['years'] );
-		$this->assertSame( 10, $display['initial_show'] );
-		$this->assertArrayNotHasKey( 'query', $display, 'Search settings cannot be overridden from a page' );
-		$this->assertArrayNotHasKey( 'max_results', $display );
-		$this->assertContains( 'Lochmüller H', $display['highlight'] );
+		$this->assertSame( array( 2020, 9999 ), $display['years'] );
+		$this->assertSame( 10, $display['initial_show'], 'Keys the view never saved come from the default view' );
+		$this->assertContains( 'Lochmüller H', $display['highlight'], 'Highlight names are shared by all views' );
+		$this->assertSame( 'More', $display['search_link_text'] );
+		$this->assertArrayNotHasKey( 'query', $display );
+
+		$this->assertSame( 'ol', Renderer::display_options( $settings, 'missing' )['layout'], 'An unknown view falls back to the default view' );
 	}
 
-	public function test_display_options_defaults_without_overrides(): void {
-		$display = Renderer::display_options( ListSettings::from_stored( array(), 1000 ), array() );
+	public function test_display_options_default_view(): void {
+		$display = Renderer::display_options( ListSettings::from_stored( array(), 1000 ) );
 		$this->assertSame( 0, $display['limit'] );
 		$this->assertNull( $display['years'] );
 		$this->assertSame( '', $display['search_link_text'] );
+
+		$capped = Renderer::display_options( ListSettings::from_stored( array( 'years_to' => 2019 ), 1000 ) );
+		$this->assertSame( array( 0, 2019 ), $capped['years'] );
 	}
 }

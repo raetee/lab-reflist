@@ -125,9 +125,10 @@ final class ListTable {
 	 * Shortcode in a read-only field with a copy button (the button works with admin.js).
 	 *
 	 * @param string $slug List slug.
+	 * @param string $view View slug; '' for the default view.
 	 */
-	public static function shortcode_html( string $slug ): void {
-		$code = PostType::shortcode( $slug );
+	public static function shortcode_html( string $slug, string $view = '' ): void {
+		$code = PostType::shortcode( $slug, $view );
 		printf(
 			'<span class="labrl-shortcode"><code>%1$s</code> <button type="button" class="button button-small labrl-copy" data-copy="%2$s" aria-label="%3$s">%4$s</button></span>',
 			esc_html( $code ),

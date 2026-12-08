@@ -34,3 +34,10 @@
 .labrl-box { background: #fff; border: 1px solid #c3c4c7; padding: 1em; max-width: 60em; }
 .labrl-diagnostics { max-width: 60em; }
 .labrl-diagnostics th { width: 14em; }
+.labrl-subhead { margin: 1.5em 0 0.75em; padding-top: 1em; border-top: 1px solid #dcdcde; font-size: 1.1em; }
+.labrl-intro + .labrl-subhead { border-top: 0; padding-top: 0; }
+.labrl-view { margin: 0 0 0.75em; padding: 0 1em; border: 1px solid #dcdcde; background: #f6f7f7; }
+.labrl-view[open] { padding-bottom: 0.25em; background: #fff; }
+.labrl-view > summary { padding: 0.75em 0; font-weight: 600; cursor: pointer; }
+.labrl-view > summary code { margin-left: 0.75em; font-weight: 400; }
+.labrl-view > summary:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }

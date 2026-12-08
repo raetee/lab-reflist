@@ -1,6 +1,6 @@
 <?php
 /**
- * The [lab_reflist list="slug"] shortcode.
+ * The [lab_reflist list="slug" view="view-slug"] shortcode.
  *
  * @package LabReflist
  */
@@ -11,14 +11,19 @@ namespace LabReflist\Frontend;
 
 use LabReflist\Activator;
 use LabReflist\Admin\PostType;
+use LabReflist\Model\ListSettings;
 use LabReflist\Render\Renderer;
 
 /**
- * Looks up a published list by slug and renders it from stored results (never fetches).
+ * Looks up a published list by slug and renders one of its views from stored results (never
+ * fetches). All display settings live in the list's views; the shortcode only picks one.
  */
 final class Shortcode {
 
 	public const TAG = 'lab_reflist';
+
+	/** The attributes the shortcode understands. */
+	private const KNOWN = array( 'list', 'view' );
 
 	/**
 	 * Registers the shortcode. Runs on init.
@@ -34,12 +39,53 @@ final class Shortcode {
 	 */
 	public static function render( $atts ): string {
 		$atts = is_array( $atts ) ? $atts : array();
-		$slug = sanitize_title( (string) ( $atts['list'] ?? '' ) );
+		$slug = sanitize_title( is_scalar( $atts['list'] ?? null ) ? (string) $atts['list'] : '' );
 		$list = '' === $slug ? null : self::find( $slug );
 		if ( null === $list ) {
 			return self::missing( $slug );
 		}
-		return Renderer::render( $list, ShortcodeAtts::parse( $atts ) );
+
+		$settings = PostType::settings( $list->ID );
+		$view     = ListSettings::slugify( is_scalar( $atts['view'] ?? null ) ? (string) $atts['view'] : '' );
+		$notice   = self::notice_for_editors( $atts, $view, $settings );
+		if ( null === $settings->view( $view ) ) {
+			$view = '';
+		}
+		return $notice . Renderer::render( $list, $view );
+	}
+
+	/**
+	 * Problems with the shortcode, as a notice that only list editors see; '' if none (or a visitor).
+	 * Problems: an unknown view, or attributes other than list and view (display settings belong in the
+	 * list's views).
+	 *
+	 * @param array<int|string, mixed> $atts     Attributes.
+	 * @param string                   $view     Requested view slug.
+	 * @param ListSettings             $settings List settings.
+	 */
+	public static function notice_for_editors( array $atts, string $view, ListSettings $settings ): string {
+		if ( ! current_user_can( Activator::CAP ) ) {
+			return '';
+		}
+		$messages = array();
+		if ( null === $settings->view( $view ) ) {
+			/* translators: %s: view slug. */
+			$messages[] = sprintf( __( 'This list has no view "%s", so its default view is shown.', 'lab-reflist' ), $view );
+		}
+		$unknown = array_diff( array_map( 'strval', array_keys( $atts ) ), self::KNOWN );
+		if ( array() !== $unknown ) {
+			$messages[] = sprintf(
+				/* translators: %s: comma-separated attribute names. */
+				__( 'The shortcode ignores %s. Set how a list looks in its views, on the list\'s edit screen, and pick a view with view="…".', 'lab-reflist' ),
+				implode( ', ', $unknown )
+			);
+		}
+		if ( array() === $messages ) {
+			return '';
+		}
+		/* translators: %s: problem description. */
+		$text = sprintf( __( 'Reference list: %s (Only list editors see this message.)', 'lab-reflist' ), implode( ' ', $messages ) );
+		return '<p class="labrl-notice">' . esc_html( $text ) . '</p>';
 	}
 
 	/**
