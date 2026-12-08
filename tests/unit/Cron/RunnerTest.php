@@ -82,6 +82,7 @@ final class RunnerTest extends TestCase {
 		Functions\expect( 'wp_unschedule_event' )->once()->with( $now + 3 * MINUTE_IN_SECONDS, Runner::SINGLE_HOOK, array( 9 ) );
 		Functions\expect( 'wp_schedule_single_event' )->once()->with( \Mockery::on( static fn( $t ): bool => $t >= $now && $t < $now + 60 ), Runner::SINGLE_HOOK, array( 9 ) );
 		Runner::schedule_single( 9 );
+		$this->addToAssertionCount( 2 );
 	}
 
 	public function test_schedule_single_keeps_an_earlier_event(): void {
@@ -89,5 +90,6 @@ final class RunnerTest extends TestCase {
 		Functions\expect( 'wp_unschedule_event' )->never();
 		Functions\expect( 'wp_schedule_single_event' )->never();
 		Runner::schedule_single( 9, 3 * MINUTE_IN_SECONDS );
+		$this->addToAssertionCount( 2 );
 	}
 }

@@ -208,6 +208,7 @@ final class SettingsPage {
 			array( __( 'Next background check', 'lab-reflist' ), $when( wp_next_scheduled( Runner::HOOK ) ) ),
 			array( __( 'Contact email used', 'lab-reflist' ), Options::contact_email() ),
 		);
+
 		$sources = get_option( Refresher::SOURCE_STATUS_OPTION, array() );
 		$labels  = array(
 			'europepmc' => __( 'Europe PMC', 'lab-reflist' ),

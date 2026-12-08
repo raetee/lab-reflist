@@ -152,9 +152,9 @@ final class Runner {
 				)
 			);
 
-			$all   = array_merge( $all, array_map( 'intval', $ids ) );
-			$full  = 100 === count( $ids );
-			$page += 1;
+			$all  = array_merge( $all, array_map( 'intval', $ids ) );
+			$full = 100 === count( $ids );
+			++$page;
 		} while ( $full && $page <= 50 );
 		return $all;
 	}
