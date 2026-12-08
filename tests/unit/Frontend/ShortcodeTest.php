@@ -20,7 +20,11 @@ final class ShortcodeTest extends TestCase {
 
 	public function test_visitors_never_see_a_notice(): void {
 		Functions\when( 'current_user_can' )->justReturn( false );
-		$this->assertSame( '', Shortcode::notice_for_editors( array( 'list' => 'x', 'limit' => '5' ), 'nope', $this->settings ) );
+		$atts = array(
+			'list'  => 'x',
+			'limit' => '5',
+		);
+		$this->assertSame( '', Shortcode::notice_for_editors( $atts, 'nope', $this->settings ) );
 	}
 
 	public function test_editors_see_nothing_for_a_valid_shortcode(): void {
@@ -51,7 +55,7 @@ final class ShortcodeTest extends TestCase {
 			'nope',
 			$this->settings
 		);
-		$this->assertStringContainsString( 'no view "nope"', $notice );
+		$this->assertStringContainsString( 'no view &quot;nope&quot;', $notice );
 		$this->assertStringContainsString( 'limit, layout', $notice );
 	}
 }

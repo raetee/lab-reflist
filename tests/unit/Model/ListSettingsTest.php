@@ -234,6 +234,7 @@ final class ListSettingsTest extends TestCase {
 			),
 			1000
 		);
+
 		$view = $s->view( 'short' );
 		$this->assertSame( 'ul', $view['layout'] ?? null );
 		$this->assertSame( 3, $view['authors_shown'] ?? null );
@@ -243,7 +244,11 @@ final class ListSettingsTest extends TestCase {
 	public function test_views_do_not_change_the_fetch_hash(): void {
 		$base = array( 'query' => 'q' );
 		$hash = ListSettings::from_stored( $base, 1000 )->fetch_hash();
-		$with = ListSettings::from_stored( array_merge( $base, array( 'views' => array( array( 'name' => 'Home' ) ), 'limit' => 5 ) ), 1000 );
+		$more = array(
+			'views' => array( array( 'name' => 'Home' ) ),
+			'limit' => 5,
+		);
+		$with = ListSettings::from_stored( array_merge( $base, $more ), 1000 );
 		$this->assertSame( $hash, $with->fetch_hash() );
 	}
 
