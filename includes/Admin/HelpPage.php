@@ -69,9 +69,25 @@ final class HelpPage {
 			wp_die( esc_html__( 'You do not have permission to view this page.', 'lab-reflist' ) );
 		}
 		echo '<div class="wrap labrl-help"><h1>' . esc_html__( 'Reference Lists Help', 'lab-reflist' ) . '</h1>';
-		echo '<p>' . esc_html__( 'Each list is a saved search in Europe PMC or PubMed. The plugin runs it in the background and shows the results with the shortcode, for example [lab_reflist list="team"]. Only published lists appear on the site.', 'lab-reflist' ) . '</p>';
-		foreach ( array_keys( self::sections() ) as $key ) {
-			echo self::section_html( $key, 'h2' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+		echo '<p>' . esc_html__( 'Each list is a saved search in Europe PMC or PubMed. The plugin runs it in the background and shows the results with the shortcode, for example [lab_reflist list="team"], or the "Reference list" block. Only published lists appear on the site.', 'lab-reflist' ) . '</p>';
+		$parts = array(
+			__( 'Using reference lists', 'lab-reflist' ) => array_keys( self::guide() ),
+			__( 'Writing queries', 'lab-reflist' )       => array_keys( self::sections() ),
+		);
+		echo '<nav aria-label="' . esc_attr__( 'Help topics', 'lab-reflist' ) . '"><ul class="labrl-help-toc">';
+		foreach ( $parts as $part => $keys ) {
+			echo '<li>' . esc_html( $part ) . '<ul>';
+			foreach ( $keys as $key ) {
+				echo '<li><a href="#labrl-help-' . esc_attr( $key ) . '">' . esc_html( self::all_sections()[ $key ]['title'] ) . '</a></li>';
+			}
+			echo '</ul></li>';
+		}
+		echo '</ul></nav>';
+		foreach ( $parts as $part => $keys ) {
+			echo '<h2>' . esc_html( $part ) . '</h2>';
+			foreach ( $keys as $key ) {
+				echo self::section_html( $key, 'h3', true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built from escaped parts.
+			}
 		}
 		echo '</div>';
 	}
@@ -81,15 +97,28 @@ final class HelpPage {
 	 *
 	 * @param string $key     Section key.
 	 * @param string $heading Heading tag.
+	 * @param bool   $anchor  Whether to give the heading an id for the table of contents.
 	 */
-	private static function section_html( string $key, string $heading = 'h3' ): string {
-		$section = self::sections()[ $key ] ?? null;
+	private static function section_html( string $key, string $heading = 'h3', bool $anchor = false ): string {
+		$section = self::all_sections()[ $key ] ?? null;
 		if ( null === $section ) {
 			return '';
 		}
-		$html = sprintf( '<%1$s>%2$s</%1$s>', tag_escape( $heading ), esc_html( $section['title'] ) );
+		$html = sprintf(
+			'<%1$s%2$s>%3$s</%1$s>',
+			tag_escape( $heading ),
+			$anchor ? ' id="labrl-help-' . esc_attr( $key ) . '"' : '',
+			esc_html( $section['title'] )
+		);
 		foreach ( $section['text'] as $paragraph ) {
 			$html .= '<p>' . esc_html( $paragraph ) . '</p>';
+		}
+		if ( array() !== ( $section['steps'] ?? array() ) ) {
+			$html .= '<ol>';
+			foreach ( $section['steps'] as $step ) {
+				$html .= '<li>' . esc_html( $step ) . '</li>';
+			}
+			$html .= '</ol>';
 		}
 		if ( array() !== $section['examples'] ) {
 			$html .= '<table class="widefat labrl-examples"><thead><tr><th scope="col">' . esc_html__( 'Europe PMC', 'lab-reflist' ) . '</th><th scope="col">' . esc_html__( 'PubMed', 'lab-reflist' ) . '</th></tr></thead><tbody>';
@@ -102,7 +131,85 @@ final class HelpPage {
 	}
 
 	/**
-	 * The help content.
+	 * Every section, guide first.
+	 *
+	 * @return array<string, array{title: string, text: array<string>, steps?: array<string>, examples: array<array{0: string, 1: string}>}>
+	 */
+	private static function all_sections(): array {
+		return array_merge( self::guide(), self::sections() );
+	}
+
+	/**
+	 * The user guide for list editors: tasks, in the order people meet them.
+	 *
+	 * @return array<string, array{title: string, text: array<string>, steps: array<string>, examples: array<array{0: string, 1: string}>}>
+	 */
+	public static function guide(): array {
+		return array(
+			'start'   => array(
+				'title'    => __( 'Create a list', 'lab-reflist' ),
+				'text'     => array(),
+				'steps'    => array(
+					__( 'Go to Reference Lists → Add New and give the list a name, e.g. "Team publications". A slug (the short name used in the shortcode) is suggested from the name.', 'lab-reflist' ),
+					__( 'In the Query box, choose the source: Europe PMC (includes preprints) or PubMed.', 'lab-reflist' ),
+					__( 'Enter a query, or open "Build an author query", fill in the name, ORCID iD and affiliations you know, click "Suggest a query" and then "Use this query".', 'lab-reflist' ),
+					__( 'Set the optional year range, preprint options, publication types to leave out, "Maximum results" and the sort order.', 'lab-reflist' ),
+					__( 'Click "Test query" to see the first 25 results with the settings on screen. Nothing is saved yet.', 'lab-reflist' ),
+					__( 'Click "Exclude" next to any wrong paper (for example by a namesake). It is added to "Always exclude"; you can add a comment after #.', 'lab-reflist' ),
+					__( 'Click Publish. The list is fetched straight away; the Refresh box shows the result.', 'lab-reflist' ),
+				),
+				'examples' => array(),
+			),
+			'show'    => array(
+				'title'    => __( 'Show a list on a page', 'lab-reflist' ),
+				'text'     => array(
+					__( 'Copy the shortcode from the list\'s edit screen (Identification box) or from the Reference Lists screen, e.g. [lab_reflist list="team"], and paste it into the page.', 'lab-reflist' ),
+					__( 'Block editor: add a "Reference list" block instead, and choose the list and view in the block\'s settings. Page builders such as Beaver Builder: paste the shortcode into a Text or HTML module. Classic editor: paste the shortcode into the text.', 'lab-reflist' ),
+					__( 'Only you and other list editors see a message when a shortcode has a mistake, such as an unknown list slug. Visitors see nothing.', 'lab-reflist' ),
+				),
+				'steps'    => array(),
+				'examples' => array(),
+			),
+			'views'   => array(
+				'title'    => __( 'Show the same list differently on different pages', 'lab-reflist' ),
+				'text'     => array(
+					__( 'The Display box sets how the list looks: layout, authors shown, links, year headings and "Show all". This is the default view, used by the plain shortcode.', 'lab-reflist' ),
+					__( 'Under "Other views", click "Add a view", give it a name such as "Home page", change its settings (for example "Show at most" 5) and click Update. Each view has its own shortcode, e.g. [lab_reflist list="team" view="home-page"]. All views use the same search results.', 'lab-reflist' ),
+					__( 'Shared views are set once by an administrator in Reference Lists → Settings and work with every list, e.g. a short "Sidebar" view for each scientist\'s profile page.', 'lab-reflist' ),
+					__( '"Year headings": choose the heading level one below the heading above the list on your page (for example Heading 3 under a Heading 2), so people using screen readers can find their way around the page.', 'lab-reflist' ),
+				),
+				'steps'    => array(),
+				'examples' => array(),
+			),
+			'refresh' => array(
+				'title'    => __( 'How and when lists update', 'lab-reflist' ),
+				'text'     => array(
+					__( 'Lists are fetched in the background on a schedule (daily unless changed in the Refresh box or in Settings), straight after you save, and when you click "Refresh now". Pages always show the stored results, so they stay fast even when a database is slow.', 'lab-reflist' ),
+					__( 'If a refresh fails, for example because a database is down, the page keeps showing the last good results. The Refresh box shows the error, and the plugin tries again later, waiting longer after each failure.', 'lab-reflist' ),
+					__( 'Changing only the Display settings never fetches the list again.', 'lab-reflist' ),
+				),
+				'steps'    => array(),
+				'examples' => array(),
+			),
+			'missing' => array(
+				'title'    => __( 'A paper is missing, or a wrong one appears', 'lab-reflist' ),
+				'text'     => array(
+					__( 'Wrong paper: click "Test query", then "Exclude" next to it, and Update. Or add its PMID, PMCID or DOI to "Always exclude".', 'lab-reflist' ),
+				),
+				'steps'    => array(
+					__( 'Missing paper: check "Always exclude" first.', 'lab-reflist' ),
+					__( 'Check "Leave out these publication types" (errata and retraction notices are left out by default) and the preprint options.', 'lab-reflist' ),
+					__( 'Check the year range in the Query box, and "Show at most" and the years of the view you are looking at.', 'lab-reflist' ),
+					__( 'Look at "Stored results" in the Refresh box. If the database found more papers than "Maximum results", the sort order decides which are kept: "Publication date, newest first" keeps the most recent.', 'lab-reflist' ),
+					__( 'Very new papers can take a few days to reach the database. If the query simply does not find the paper, add its identifier to "Always include".', 'lab-reflist' ),
+				),
+				'examples' => array(),
+			),
+		);
+	}
+
+	/**
+	 * The query-writing help.
 	 *
 	 * @return array<string, array{title: string, text: array<string>, examples: array<array{0: string, 1: string}>}>
 	 */

@@ -43,3 +43,4 @@
 .labrl-view > summary:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }
 .labrl-shared-views { margin: 0 0 0.75em; }
 .labrl-shared-views li { margin-bottom: 0.5em; }
+.labrl-help-toc ul { list-style: disc; margin: .25em 0 .75em 1.5em; }
