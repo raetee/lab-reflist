@@ -58,4 +58,15 @@ final class ShortcodeTest extends TestCase {
 		$this->assertStringContainsString( 'no view &quot;nope&quot;', $notice );
 		$this->assertStringContainsString( 'limit, layout', $notice );
 	}
+
+	public function test_a_shared_view_is_a_known_view(): void {
+		Functions\when( 'current_user_can' )->justReturn( true );
+		$shared = ListSettings::sanitize_views( array( array( 'name' => 'Sidebar' ) ), ListSettings::view_filter_defaults() );
+		$atts   = array(
+			'list' => 'x',
+			'view' => 'sidebar',
+		);
+		$this->assertSame( '', Shortcode::notice_for_editors( $atts, 'sidebar', $this->settings, $shared ) );
+		$this->assertStringContainsString( 'no view', Shortcode::notice_for_editors( $atts, 'sidebar', $this->settings ) );
+	}
 }

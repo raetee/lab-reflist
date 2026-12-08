@@ -184,4 +184,23 @@ final class RendererTest extends TestCase {
 		$capped = Renderer::display_options( ListSettings::from_stored( array( 'years_to' => 2019 ), 1000 ) );
 		$this->assertSame( array( 0, 2019 ), $capped['years'] );
 	}
+
+	public function test_display_options_use_a_shared_view_with_the_lists_highlights(): void {
+		$settings = ListSettings::from_stored( array( 'highlight' => 'Smith J' ), 1000 );
+		$shared   = ListSettings::sanitize_views(
+			array(
+				array(
+					'name'   => 'Sidebar',
+					'layout' => 'ul',
+					'limit'  => 5,
+				),
+			),
+			array_merge( ListSettings::view_filter_defaults(), ListSettings::sanitize_display( array() ) )
+		);
+
+		$display = Renderer::display_options( $settings, 'sidebar', $shared );
+		$this->assertSame( 'ul', $display['layout'] );
+		$this->assertSame( 5, $display['limit'] );
+		$this->assertSame( array( 'Smith J' ), $display['highlight'] );
+	}
 }

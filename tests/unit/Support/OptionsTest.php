@@ -62,4 +62,51 @@ final class OptionsTest extends TestCase {
 		$this->assertTrue( $out['display']['link_pubmed'] );
 		$this->assertFalse( $out['load_css'] );
 	}
+
+	public function test_shared_views_are_sanitised_and_read_back(): void {
+		$out = Options::sanitize(
+			array(
+				'display'      => array(
+					'layout'        => 'p',
+					'authors_shown' => '3',
+				),
+				'shared_views' => array(
+					array(
+						'name'     => 'Sidebar',
+						'limit'    => '5',
+						'link_doi' => '1',
+					),
+					array(
+						'name'   => 'Gone',
+						'delete' => '1',
+					),
+					'new' => array( 'name' => '' ),
+				),
+			)
+		);
+
+		$this->assertCount( 1, $out['shared_views'] );
+		$sidebar = $out['shared_views'][0];
+		$this->assertSame( 'sidebar', $sidebar['slug'] );
+		$this->assertSame( 5, $sidebar['limit'] );
+		$this->assertTrue( $sidebar['link_doi'] );
+		$this->assertFalse( $sidebar['link_pubmed'], 'An unticked checkbox in a shared view is off' );
+		$this->assertSame( 'p', $sidebar['layout'], 'Keys the form did not send take the display defaults' );
+		$this->assertSame( 3, $sidebar['authors_shown'] );
+
+		$this->saved = $out;
+		$this->assertSame( $out['shared_views'], Options::shared_views() );
+	}
+
+	public function test_shared_view_keys_never_saved_take_the_display_defaults(): void {
+		$this->saved = array(
+			'display'      => array( 'authors_shown' => 2 ),
+			'shared_views' => array( array( 'name' => 'Old' ) ),
+		);
+
+		$views = Options::shared_views();
+		$this->assertSame( 2, $views[0]['authors_shown'] );
+		$this->assertSame( 0, $views[0]['limit'] );
+		$this->assertSame( array(), Options::sanitize( array() )['shared_views'] );
+	}
 }

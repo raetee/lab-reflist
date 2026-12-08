@@ -158,7 +158,18 @@ final class ListSettings {
 		foreach ( self::BOOLEANS as $key ) {
 			$input[ $key ] = ! empty( $input[ $key ] );
 		}
-		$views = is_array( $input['views'] ?? null ) ? $input['views'] : array();
+		$input['views'] = self::views_input( $input['views'] ?? array() );
+		return new self( self::sanitize( array_merge( self::defaults(), $input ), $max_cap ) );
+	}
+
+	/**
+	 * Views as submitted by a form, where an unticked checkbox is simply absent (= false).
+	 *
+	 * @param mixed $views Submitted views.
+	 * @return array<int|string, mixed>
+	 */
+	public static function views_input( $views ): array {
+		$views = is_array( $views ) ? $views : array();
 		foreach ( $views as $i => $view ) {
 			if ( ! is_array( $view ) ) {
 				continue;
@@ -169,8 +180,7 @@ final class ListSettings {
 				}
 			}
 		}
-		$input['views'] = $views;
-		return new self( self::sanitize( array_merge( self::defaults(), $input ), $max_cap ) );
+		return $views;
 	}
 
 	/**
@@ -234,10 +244,13 @@ final class ListSettings {
 	 * from the slug field or the name, and are made unique ("default" is reserved).
 	 *
 	 * @param mixed                $views        Input.
-	 * @param array<string, mixed> $default_view The default view's sanitised settings.
+	 * Also used for the shared views in the global settings.
+	 *
+	 * @param array<string, mixed> $default_view Values for keys a view never saved (a list's default view,
+	 *                                           or the global display defaults for shared views).
 	 * @return array<int, array<string, mixed>>
 	 */
-	private static function sanitize_views( $views, array $default_view ): array {
+	public static function sanitize_views( $views, array $default_view ): array {
 		$out   = array();
 		$taken = array( self::DEFAULT_VIEW => true );
 		foreach ( is_array( $views ) ? $views : array() as $view ) {
@@ -344,6 +357,27 @@ final class ListSettings {
 		}
 		foreach ( $this->values['views'] as $view ) {
 			if ( $view['slug'] === $slug ) {
+				return array_intersect_key( $view, array_flip( self::view_keys() ) );
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Like view(), but if the list has no view with this slug, a shared view (from the global settings)
+	 * with that slug is used. The list's own views win over shared views with the same slug.
+	 *
+	 * @param string                           $slug   View slug.
+	 * @param array<int, array<string, mixed>> $shared Shared views (Options::shared_views()).
+	 * @return array<string, mixed>|null
+	 */
+	public function resolve_view( string $slug, array $shared ): ?array {
+		$own = $this->view( $slug );
+		if ( null !== $own ) {
+			return $own;
+		}
+		foreach ( $shared as $view ) {
+			if ( isset( $view['slug'] ) && $view['slug'] === $slug ) {
 				return array_intersect_key( $view, array_flip( self::view_keys() ) );
 			}
 		}

@@ -91,6 +91,7 @@ Group fields into clear meta boxes. Use sensible defaults so a new list needs on
 - Highlight names and the "View full search" link text are shared by all views of a list.
 - All views use the list's one stored result set, so adding a view never adds a database search.
 - The edit screen shows the shortcode for each view, with a copy button.
+- **Shared views** (added 2026-12-08): up to 10 views defined once on the Settings page (administrators) that every list can use with the same shortcode syntax, e.g. a "Sidebar" view for each scientist's profile page. Keys a shared view never saved take the global display defaults. A list's own view wins over a shared view with the same slug. Each list's edit screen lists the shared views with their shortcodes.
 
 **Refresh**
 - Refresh interval: inherit global default (daily) | 6 h | 12 h | daily | weekly.
@@ -125,7 +126,7 @@ The audience is intelligent but new to author-disambiguation queries. Provide:
 - Contact email (sent to APIs as good-citizen identification; NCBI E-utilities expects `tool` and `email` parameters). Default: site admin email, editable.
 - NCBI API key (optional; raises the PubMed rate limit). Mask it in the UI.
 - Default refresh interval; maximum results cap; HTTP timeout.
-- Default display options for new lists.
+- Default display options for new lists, and the shared views (section 3.2).
 - Which roles may manage lists.
 - "Delete all plugin data on uninstall" (default off, so data survives a reinstall).
 - A "Clear all caches" button and a small diagnostics panel: PHP/WP versions, last cron run, whether WP-Cron is disabled (`DISABLE_WP_CRON`), last API error per source.
@@ -198,7 +199,7 @@ Design goal: **a front-end page view never makes an external HTTP request** and 
 ```
 The shortcode tag `lab_reflist` is fixed (prefixed to avoid clashes with other plugins). The `list` value is the user-defined slug of a saved list (section 3.2), i.e. the label for one particular query's output; `team` is only an example.
 
-One optional attribute, `view`, picks a named view of the list (section 3.2): `[lab_reflist list="team" view="home-page"]`. Without it the default view is shown. An unknown view shows the default view, with a notice for logged-in list managers. There are no other display attributes (changed 2026-12-08); any other attribute is ignored, and list managers see a notice saying the display is set in the list's views.
+One optional attribute, `view`, picks a named view of the list, or a shared view (section 3.2): `[lab_reflist list="team" view="home-page"]`. Without it the default view is shown. An unknown view shows the default view, with a notice for logged-in list managers. There are no other display attributes (changed 2026-12-08); any other attribute is ignored, and list managers see a notice saying the display is set in the list's views.
 
 Must work inside page-builder text/HTML modules (Beaver Builder in particular), classic editor and block editor.
 

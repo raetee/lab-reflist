@@ -344,6 +344,9 @@ final class ListEditor {
 			</details>
 		<?php endif; ?>
 
+		<h3 class="labrl-subhead"><?php esc_html_e( 'Shared views', 'lab-reflist' ); ?></h3>
+		<?php self::shared_views_html( $slug, $views ); ?>
+
 		<h3 class="labrl-subhead"><?php esc_html_e( 'Shared by all views', 'lab-reflist' ); ?></h3>
 		<div class="labrl-field">
 			<label for="labrl-highlight"><?php esc_html_e( 'Highlight author names (one per line)', 'lab-reflist' ); ?></label>
@@ -380,6 +383,42 @@ final class ListEditor {
 	}
 
 	/**
+	 * The shared views (set in Settings) that this list can use, with their shortcodes.
+	 *
+	 * @param string                           $slug  The list's slug ('' before the first save).
+	 * @param array<int, array<string, mixed>> $views The list's own views.
+	 */
+	private static function shared_views_html( string $slug, array $views ): void {
+		$shared   = Options::shared_views();
+		$own      = array_column( $views, 'slug' );
+		$settings = current_user_can( 'manage_options' ) ? admin_url( 'edit.php?post_type=' . PostType::NAME . '&page=' . SettingsPage::SLUG . '#labrl-shared-views' ) : '';
+		if ( array() === $shared ) {
+			echo '<p class="description">';
+			esc_html_e( 'No shared views yet. Administrators can add views that every list can use in Reference Lists → Settings.', 'lab-reflist' );
+			echo '</p>';
+		}
+		if ( array() !== $shared ) {
+			echo '<p class="description">';
+			esc_html_e( 'Set once in Reference Lists → Settings and available to every list. This list\'s highlighted names are used.', 'lab-reflist' );
+			echo '</p><ul class="labrl-shared-views">';
+			foreach ( $shared as $view ) {
+				echo '<li><strong>' . esc_html( (string) $view['name'] ) . '</strong> ';
+				if ( '' !== $slug ) {
+					ListTable::shortcode_html( $slug, (string) $view['slug'] );
+				}
+				if ( in_array( $view['slug'], $own, true ) ) {
+					echo ' <em>' . esc_html__( '(this list has its own view with this slug, which is used instead)', 'lab-reflist' ) . '</em>';
+				}
+				echo '</li>';
+			}
+			echo '</ul>';
+		}
+		if ( '' !== $settings ) {
+			printf( '<p><a href="%1$s">%2$s</a></p>', esc_url( $settings ), esc_html__( 'Manage shared views in Settings', 'lab-reflist' ) );
+		}
+	}
+
+	/**
 	 * Fields of one named view: name, slug, display options, item cap and years, and (for an existing
 	 * view) its shortcode and a delete checkbox.
 	 *
@@ -388,8 +427,9 @@ final class ListEditor {
 	 * @param string               $id_prefix   HTML id prefix.
 	 * @param string               $list_slug   The list's slug ('' before the first save).
 	 * @param bool                 $existing    Whether the view exists (else this is the "Add a view" form).
+	 * @param string               $add_help    Help text for the "Add a view" form; '' for the list edit screen's text.
 	 */
-	private static function view_fields( string $name_prefix, array $view, string $id_prefix, string $list_slug, bool $existing ): void {
+	public static function view_fields( string $name_prefix, array $view, string $id_prefix, string $list_slug, bool $existing, string $add_help = '' ): void {
 		?>
 		<div class="labrl-field labrl-inline">
 			<span>
@@ -404,6 +444,8 @@ final class ListEditor {
 				<?php
 				if ( $existing ) {
 					esc_html_e( 'The slug is used in the shortcode. If you change it, pages using the old slug show the default view until you update them.', 'lab-reflist' );
+				} elseif ( '' !== $add_help ) {
+					echo esc_html( $add_help );
 				} else {
 					esc_html_e( 'Enter a name (e.g. "Home page") and click Update to add this view. The slug is suggested from the name if left empty. The settings below start as a copy of the default view.', 'lab-reflist' );
 				}

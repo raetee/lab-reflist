@@ -38,6 +38,7 @@ final class Options {
 			'load_css'            => true,
 			'delete_on_uninstall' => false,
 			'display'             => ListSettings::display_defaults(),
+			'shared_views'        => array(),
 		);
 	}
 
@@ -122,6 +123,29 @@ final class Options {
 		}
 		$out['display'] = ListSettings::sanitize_display( $display );
 
+		$shared              = ListSettings::views_input( $input['shared_views'] ?? array() );
+		$out['shared_views'] = ListSettings::sanitize_views( $shared, self::shared_view_fallback( $out['display'] ) );
+
 		return $out;
+	}
+
+	/**
+	 * Views defined in Settings that every list can use (see ListSettings::resolve_view()).
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function shared_views(): array {
+		$all = self::all();
+		return ListSettings::sanitize_views( $all['shared_views'], self::shared_view_fallback( $all['display'] ) );
+	}
+
+	/**
+	 * Values for keys a shared view never saved: the display defaults, all items, all years.
+	 *
+	 * @param mixed $display Global display defaults.
+	 * @return array<string, mixed>
+	 */
+	private static function shared_view_fallback( $display ): array {
+		return array_merge( ListSettings::view_filter_defaults(), ListSettings::sanitize_display( is_array( $display ) ? $display : array() ) );
 	}
 }

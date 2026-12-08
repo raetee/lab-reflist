@@ -41,3 +41,5 @@
 .labrl-view > summary { padding: 0.75em 0; font-weight: 600; cursor: pointer; }
 .labrl-view > summary code { margin-left: 0.75em; font-weight: 400; }
 .labrl-view > summary:focus-visible { outline: 2px solid #2271b1; outline-offset: 2px; }
+.labrl-shared-views { margin: 0 0 0.75em; }
+.labrl-shared-views li { margin-bottom: 0.5em; }

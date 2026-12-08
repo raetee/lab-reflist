@@ -11,6 +11,7 @@ namespace LabReflist\Admin;
 
 use LabReflist\Cache\HtmlCache;
 use LabReflist\Cron\Runner;
+use LabReflist\Model\ListSettings;
 use LabReflist\Refresh\Refresher;
 use LabReflist\Support\Options;
 
@@ -153,6 +154,36 @@ final class SettingsPage {
 				<p><?php esc_html_e( 'New lists start with these display options. Existing lists keep their own.', 'lab-reflist' ); ?></p>
 				<div class="labrl-box">
 					<?php ListEditor::display_fields( Options::OPTION . '[display]', $o['display'], 'labrl-s' ); ?>
+				</div>
+
+				<h2 id="labrl-shared-views"><?php esc_html_e( 'Shared views', 'lab-reflist' ); ?></h2>
+				<p><?php esc_html_e( 'Views that every list can use, e.g. a short "Sidebar" view for each scientist\'s profile page: [lab_reflist list="smith-j" view="sidebar"]. Each list still uses its own highlighted names. If a list has its own view with the same slug, the list\'s view is used.', 'lab-reflist' ); ?></p>
+				<div class="labrl-box">
+					<?php
+					$shared = Options::shared_views();
+					foreach ( $shared as $i => $view ) :
+						?>
+						<details class="labrl-view">
+							<summary><?php echo esc_html( (string) $view['name'] ); ?> <code><?php echo esc_html( 'view="' . (string) $view['slug'] . '"' ); ?></code></summary>
+							<?php ListEditor::view_fields( Options::OPTION . '[shared_views][' . $i . ']', $view, 'labrl-sv' . $i, '', true ); ?>
+						</details>
+						<?php
+					endforeach;
+					if ( count( $shared ) < ListSettings::MAX_VIEWS ) :
+						$fresh = array_merge(
+							ListSettings::view_filter_defaults(),
+							$o['display'],
+							array(
+								'name' => '',
+								'slug' => '',
+							)
+						);
+						?>
+						<details class="labrl-view">
+							<summary><?php esc_html_e( 'Add a shared view', 'lab-reflist' ); ?></summary>
+							<?php ListEditor::view_fields( Options::OPTION . '[shared_views][new]', $fresh, 'labrl-svnew', '', false, __( 'Enter a name (e.g. "Sidebar") and click Save Changes to add this view. The slug is suggested from the name if left empty. The settings below start as a copy of the display defaults above.', 'lab-reflist' ) ); ?>
+						</details>
+					<?php endif; ?>
 				</div>
 
 				<?php submit_button(); ?>

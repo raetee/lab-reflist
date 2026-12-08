@@ -13,6 +13,7 @@ use LabReflist\Activator;
 use LabReflist\Admin\PostType;
 use LabReflist\Model\ListSettings;
 use LabReflist\Render\Renderer;
+use LabReflist\Support\Options;
 
 /**
  * Looks up a published list by slug and renders one of its views from stored results (never
@@ -47,8 +48,9 @@ final class Shortcode {
 
 		$settings = PostType::settings( $list->ID );
 		$view     = ListSettings::slugify( is_scalar( $atts['view'] ?? null ) ? (string) $atts['view'] : '' );
-		$notice   = self::notice_for_editors( $atts, $view, $settings );
-		if ( null === $settings->view( $view ) ) {
+		$shared   = Options::shared_views();
+		$notice   = self::notice_for_editors( $atts, $view, $settings, $shared );
+		if ( null === $settings->resolve_view( $view, $shared ) ) {
 			$view = '';
 		}
 		return $notice . Renderer::render( $list, $view );
@@ -59,18 +61,19 @@ final class Shortcode {
 	 * Problems: an unknown view, or attributes other than list and view (display settings belong in the
 	 * list's views).
 	 *
-	 * @param array<int|string, mixed> $atts     Attributes.
-	 * @param string                   $view     Requested view slug.
-	 * @param ListSettings             $settings List settings.
+	 * @param array<int|string, mixed>         $atts     Attributes.
+	 * @param string                           $view     Requested view slug.
+	 * @param ListSettings                     $settings List settings.
+	 * @param array<int, array<string, mixed>> $shared   Shared views.
 	 */
-	public static function notice_for_editors( array $atts, string $view, ListSettings $settings ): string {
+	public static function notice_for_editors( array $atts, string $view, ListSettings $settings, array $shared = array() ): string {
 		if ( ! current_user_can( Activator::CAP ) ) {
 			return '';
 		}
 		$messages = array();
-		if ( null === $settings->view( $view ) ) {
+		if ( null === $settings->resolve_view( $view, $shared ) ) {
 			/* translators: %s: view slug. */
-			$messages[] = sprintf( __( 'This list has no view "%s", so its default view is shown.', 'lab-reflist' ), $view );
+			$messages[] = sprintf( __( 'There is no view "%s" in this list or in the shared views, so the default view is shown.', 'lab-reflist' ), $view );
 		}
 		$unknown = array_diff( array_map( 'strval', array_keys( $atts ) ), self::KNOWN );
 		if ( array() !== $unknown ) {

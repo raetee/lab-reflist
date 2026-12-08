@@ -39,14 +39,15 @@ final class Renderer {
 	}
 
 	/**
-	 * Display options for one view of a list (the default view if the slug is unknown).
+	 * Display options for one view of a list: its own view, else a shared view, else the default view.
 	 *
-	 * @param ListSettings $settings List settings.
-	 * @param string       $view     View slug; '' for the default view.
+	 * @param ListSettings                     $settings List settings.
+	 * @param string                           $view     View slug; '' for the default view.
+	 * @param array<int, array<string, mixed>> $shared   Shared views (Options::shared_views()).
 	 * @return array<string, mixed>
 	 */
-	public static function display_options( ListSettings $settings, string $view = '' ): array {
-		$values  = $settings->view( $view ) ?? (array) $settings->view( '' );
+	public static function display_options( ListSettings $settings, string $view = '', array $shared = array() ): array {
+		$values  = $settings->resolve_view( $view, $shared ) ?? (array) $settings->view( '' );
 		$display = array_intersect_key( $values, ListSettings::display_defaults() );
 		$from    = $values['years_from'];
 		$to      = $values['years_to'];
@@ -74,7 +75,7 @@ final class Renderer {
 			return '<!-- lab-reflist: no results yet -->';
 		}
 
-		$display = self::display_options( PostType::settings( $list_post->ID ), $view );
+		$display = self::display_options( PostType::settings( $list_post->ID ), $view, Options::shared_views() );
 		self::enqueue_style();
 
 		$key  = HtmlCache::key( $list_post->ID, $display );

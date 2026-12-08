@@ -257,4 +257,40 @@ final class ListSettingsTest extends TestCase {
 		$this->assertSame( '2024-only', ListSettings::slugify( '2024 only' ) );
 		$this->assertSame( '', ListSettings::slugify( '***' ) );
 	}
+
+	public function test_resolve_view_prefers_the_lists_own_view_then_shared(): void {
+		$s = ListSettings::from_stored(
+			array(
+				'layout' => 'ol',
+				'views'  => array(
+					array(
+						'name'   => 'Sidebar',
+						'layout' => 'p',
+					),
+				),
+			),
+			1000
+		);
+
+		$shared = ListSettings::sanitize_views(
+			array(
+				array(
+					'name'   => 'Sidebar',
+					'layout' => 'ul',
+				),
+				array(
+					'name'  => 'Compact',
+					'limit' => 3,
+				),
+			),
+			array_merge( ListSettings::view_filter_defaults(), ListSettings::sanitize_display( array() ) )
+		);
+
+		$this->assertSame( 'p', $s->resolve_view( 'sidebar', $shared )['layout'] ?? null, "The list's own view wins" );
+		$this->assertSame( 3, $s->resolve_view( 'compact', $shared )['limit'] ?? null );
+		$this->assertArrayNotHasKey( 'name', (array) $s->resolve_view( 'compact', $shared ) );
+		$this->assertSame( $s->view( '' ), $s->resolve_view( '', $shared ) );
+		$this->assertNull( $s->resolve_view( 'nope', $shared ) );
+		$this->assertNull( $s->view( 'compact' ), 'view() alone never looks at shared views' );
+	}
 }
