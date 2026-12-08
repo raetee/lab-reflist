@@ -87,8 +87,20 @@ final class PreviewController {
 		if ( false !== get_transient( $lock ) ) {
 			return new \WP_Error( 'labrl_rate_limited', __( 'Please wait a few seconds before testing again.', 'lab-reflist' ), array( 'status' => 429 ) );
 		}
+		// Held while the search runs (Europe PMC can take half a minute), then a short cool-down.
+		set_transient( $lock, 1, 2 * MINUTE_IN_SECONDS );
+		$response = self::run( $request );
 		set_transient( $lock, 1, self::RATE_LIMIT );
+		return $response;
+	}
 
+	/**
+	 * Runs the preview.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	private static function run( \WP_REST_Request $request ) {
 		$input    = $request->get_param( 'settings' );
 		$settings = ListSettings::from_input( is_array( $input ) ? $input : array(), Options::max_results_cap() );
 		if ( '' === trim( (string) $settings->get( 'query' ) ) ) {

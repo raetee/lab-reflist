@@ -59,6 +59,9 @@
 				.replace( /^-+|-+$/g, '' )
 				.slice( 0, 60 );
 		if ( title ) {
+			if ( ! touched && '' !== title.value ) {
+				slug.value = toSlug( title.value );
+			}
 			title.addEventListener( 'input', () => {
 				if ( ! touched ) {
 					slug.value = toSlug( title.value );

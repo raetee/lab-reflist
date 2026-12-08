@@ -70,6 +70,7 @@ final class SettingsPage {
 		?>
 		<div class="wrap labrl-settings">
 			<h1><?php esc_html_e( 'Reference Lists Settings', 'lab-reflist' ); ?></h1>
+			<?php settings_errors(); ?>
 			<form method="post" action="options.php">
 				<?php settings_fields( self::GROUP ); ?>
 

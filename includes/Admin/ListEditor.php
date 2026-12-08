@@ -34,6 +34,30 @@ final class ListEditor {
 		add_filter( 'wp_insert_post_data', array( self::class, 'filter_slug' ), 10, 2 );
 		add_action( 'admin_notices', array( self::class, 'show_notices' ) );
 		add_filter( 'enter_title_here', array( self::class, 'title_placeholder' ), 10, 2 );
+		add_filter( 'post_updated_messages', array( self::class, 'updated_messages' ) );
+	}
+
+	/**
+	 * "Reference list updated." instead of "Post updated." (no "View post" link: lists have no page).
+	 *
+	 * @param array<string, array<int, string>> $messages Messages by post type.
+	 * @return array<string, array<int, string>>
+	 */
+	public static function updated_messages( $messages ): array {
+		$messages                   = is_array( $messages ) ? $messages : array();
+		$updated                    = __( 'Reference list updated.', 'lab-reflist' );
+		$messages[ PostType::NAME ] = array(
+			0  => '',
+			1  => $updated,
+			4  => $updated,
+			5  => __( 'Reference list restored from a revision.', 'lab-reflist' ),
+			6  => __( 'Reference list published. It now appears wherever its shortcode is used.', 'lab-reflist' ),
+			7  => __( 'Reference list saved.', 'lab-reflist' ),
+			8  => __( 'Reference list submitted.', 'lab-reflist' ),
+			9  => __( 'Reference list scheduled.', 'lab-reflist' ),
+			10 => __( 'Reference list draft updated.', 'lab-reflist' ),
+		);
+		return $messages;
 	}
 
 	/**
