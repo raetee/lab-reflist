@@ -4,7 +4,7 @@
     {
       "name": "playground",
       "runtimeExecutable": "C:\\Program Files\\nodejs\\npx.cmd",
-      "runtimeArgs": ["--yes", "@wp-playground/cli@latest", "server", "--port=9400", "--login", "--mount-dir", ".", "/wordpress/wp-content/plugins/lab-reflist"],
+      "runtimeArgs": ["--yes", "@wp-playground/cli@latest", "server", "--port=9400", "--login", "--mount-dir", ".", "/wordpress/wp-content/plugins/lab-reflist", "--blueprint", "blueprint.json"],
       "port": 9400
     }
   ]

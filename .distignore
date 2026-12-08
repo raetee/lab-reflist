@@ -20,3 +20,5 @@
 /phpunit.xml.dist
 /blueprint.json
 /.claude
+/tools
+/.wordpress-org

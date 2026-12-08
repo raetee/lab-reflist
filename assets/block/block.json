@@ -1,0 +1,28 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "lab-reflist/list",
+	"version": "0.1.0",
+	"title": "Reference list",
+	"category": "widgets",
+	"icon": "book-alt",
+	"description": "Shows one of your reference lists, in one of its views. Lists and views are set up under Reference Lists.",
+	"keywords": [ "publications", "references", "bibliography", "pubmed", "europe pmc" ],
+	"textdomain": "lab-reflist",
+	"attributes": {
+		"list": {
+			"type": "string",
+			"default": ""
+		},
+		"view": {
+			"type": "string",
+			"default": ""
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ]
+	},
+	"editorScript": "file:./index.js",
+	"editorStyle": "labrl-frontend"
+}

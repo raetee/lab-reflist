@@ -1,0 +1,22 @@
+{
+	"$schema": "https://playground.wordpress.net/blueprint-schema.json",
+	"landingPage": "/reference-list-demo/",
+	"preferredVersions": {
+		"php": "8.3",
+		"wp": "latest"
+	},
+	"features": {
+		"networking": true
+	},
+	"login": true,
+	"steps": [
+		{
+			"step": "activatePlugin",
+			"pluginPath": "lab-reflist/lab-reflist.php"
+		},
+		{
+			"step": "runPHP",
+			"code": "<?php\n/**\n * Demo content for the Playground blueprints: two lists, a shared view and a demo page.\n * Edit this file, then run: node tools/build-blueprints.mjs\n * Runs once, on a fresh Playground site, after the plugin is activated.\n */\nrequire_once '/wordpress/wp-load.php';\n\nuse LabReflist\\Admin\\PostType;\nuse LabReflist\\Model\\ListSettings;\nuse LabReflist\\Refresh\\Refresher;\nuse LabReflist\\Support\\Options;\n\nwp_set_current_user( 1 );\n\n// A shared \"Sidebar\" view that every list can use.\n$options                 = Options::all();\n$options['shared_views'] = array(\n\tarray(\n\t\t'name'     => 'Sidebar',\n\t\t'layout'   => 'ul',\n\t\t'limit'    => 5,\n\t\t'link_doi' => '1',\n\t),\n);\nupdate_option( Options::OPTION, Options::sanitize( $options ) );\n\n$links = array(\n\t'link_doi'                 => '1',\n\t'link_europepmc'           => '1',\n\t'link_pubmed'              => '1',\n\t'include_preprints'        => '1',\n\t'hide_published_preprints' => '1',\n);\n$demos = array(\n\t'demo-gne-myopathy'  => array(\n\t\t'title'    => 'Demo: GNE myopathy (Europe PMC)',\n\t\t'settings' => array(\n\t\t\t'source'        => 'europepmc',\n\t\t\t'query'         => 'TITLE:\"GNE myopathy\"',\n\t\t\t'max_results'   => 60,\n\t\t\t'group_by_year' => '1',\n\t\t\t'initial_show'  => 15,\n\t\t\t'highlight'     => 'Lochmüller H',\n\t\t\t'notes'         => 'Demo list created by the Playground blueprint.',\n\t\t\t'views'         => array(\n\t\t\t\tarray(\n\t\t\t\t\t'name'     => 'Five most recent',\n\t\t\t\t\t'layout'   => 'ul',\n\t\t\t\t\t'limit'    => 5,\n\t\t\t\t\t'link_doi' => '1',\n\t\t\t\t),\n\t\t\t),\n\t\t),\n\t),\n\t'demo-cms-pubmed'    => array(\n\t\t'title'    => 'Demo: congenital myasthenic syndromes since 2024 (PubMed)',\n\t\t'settings' => array(\n\t\t\t'source'      => 'pubmed',\n\t\t\t'query'       => '\"congenital myasthenic syndrome*\"[ti]',\n\t\t\t'year_from'   => 2024,\n\t\t\t'max_results' => 40,\n\t\t\t'notes'       => 'Demo list created by the Playground blueprint.',\n\t\t),\n\t),\n);\n\nforeach ( $demos as $slug => $demo ) {\n\tif ( get_page_by_path( $slug, OBJECT, PostType::NAME ) ) {\n\t\tcontinue;\n\t}\n\t$id = wp_insert_post(\n\t\tarray(\n\t\t\t'post_type'   => PostType::NAME,\n\t\t\t'post_status' => 'publish',\n\t\t\t'post_title'  => $demo['title'],\n\t\t\t'post_name'   => $slug,\n\t\t)\n\t);\n\tif ( is_int( $id ) && $id > 0 ) {\n\t\t$settings = ListSettings::from_input( array_merge( $links, $demo['settings'] ), Options::max_results_cap() );\n\t\tupdate_post_meta( $id, ListSettings::META_KEY, $settings->to_array() );\n\t\tRefresher::refresh( $id, 'manual' );\n\t}\n}\n\nif ( ! get_page_by_path( 'reference-list-demo' ) ) {\n\twp_insert_post(\n\t\tarray(\n\t\t\t'post_type'    => 'page',\n\t\t\t'post_status'  => 'publish',\n\t\t\t'post_title'   => 'Reference list demo',\n\t\t\t'post_name'    => 'reference-list-demo',\n\t\t\t'post_content' => implode(\n\t\t\t\t\"\\n\\n\",\n\t\t\t\tarray(\n\t\t\t\t\t'<!-- wp:paragraph --><p>The first list is a block; the others are shortcodes. Edit the lists under Reference Lists in the admin menu.</p><!-- /wp:paragraph -->',\n\t\t\t\t\t'<!-- wp:heading --><h2 class=\"wp-block-heading\">GNE myopathy (block, default view)</h2><!-- /wp:heading -->',\n\t\t\t\t\t'<!-- wp:lab-reflist/list {\"list\":\"demo-gne-myopathy\"} /-->',\n\t\t\t\t\t'<!-- wp:heading --><h2 class=\"wp-block-heading\">Five most recent (the list\\'s own view)</h2><!-- /wp:heading -->',\n\t\t\t\t\t'<!-- wp:shortcode -->[lab_reflist list=\"demo-gne-myopathy\" view=\"five-most-recent\"]<!-- /wp:shortcode -->',\n\t\t\t\t\t'<!-- wp:heading --><h2 class=\"wp-block-heading\">Congenital myasthenic syndromes (shared \"Sidebar\" view)</h2><!-- /wp:heading -->',\n\t\t\t\t\t'<!-- wp:shortcode -->[lab_reflist list=\"demo-cms-pubmed\" view=\"sidebar\"]<!-- /wp:shortcode -->',\n\t\t\t\t)\n\t\t\t),\n\t\t)\n\t);\n}\n"
+		}
+	]
+}
