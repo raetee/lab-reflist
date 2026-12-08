@@ -294,3 +294,12 @@ Name "Lab Reflist" kept. Public GitHub repo `raetee/lab-reflist`. Copyright hold
 6. **Titles can contain a literal `<`** after entity decoding (e.g. "2-&lt;4-Year-Old Boys" becomes "2-<4-Year-Old"). Phase 3 rendering must keep this text when sanitising (a test case exists in the 2026 fixture).
 7. **Speed in Playground:** Europe PMC 17 s for 11 records (the server is slow even for small pages); PubMed 2 s.
 8. **The old plugin's markup** (for comparison in Phase 5): `<p><b>Authors <i>et al.</i>.</b> Title. <i>Journal.</i> 2026.12 (1) <a>PMID:…</a></p>`. It has stray punctuation, no DOI links, and the volume is glued to the year.
+
+## 9. Phase 2 notes (2026-12-07)
+
+1. **Storage.** A list's settings are one array in post meta `_labrl_list`, registered with `revisions_enabled`, so WordPress saves a revision when only the settings change and restores them with the revision. The revision screen shows a "List settings" diff (filter `wp_get_revision_ui_diff`). The slug is the post's `post_name`, kept unique among lists even for drafts.
+2. **Stored results** use `_labrl_results`, `_labrl_results_meta` and `_labrl_status` (Storage\ResultStore). Nothing writes them until Phase 3; the preview's diff and the list table read them.
+3. **Capability.** `manage_labrl_lists`, granted to Administrators and Editors on activation, or on the first admin page load of a site that has not been set up (multisite). Every CPT capability maps to it. Settings need `manage_options`.
+4. **Roles setting deferred** to v1.1 (agreed in Phase 0). The "Clear all caches" button and "last cron run / last API error per source" in diagnostics come with the cache and cron in Phase 3.
+5. **Preview timing.** Europe PMC took 33 s for an 11-result preview in Playground (one search page plus one call for published-version links). Hosts with a 30 s PHP time limit may cut this off. Phase 3 should consider the time limit for refresh-on-save (cron runs are less affected).
+6. **Publication types.** The friendly groups (errata, retraction notices, …) map to both databases' spellings (Support\PubTypes). With the default exclusions, a "lochmuller h" test list with a maximum of 11 showed 10: one of the 11 records PubMed returned was left out by the default "errata and retraction notices" filter. The current lab page (11 items) shows it.

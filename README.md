@@ -14,7 +14,7 @@ From the repository folder:
 npx @wp-playground/cli@latest server --port=9400 --login --mount-dir . /wordpress/wp-content/plugins/lab-reflist
 ```
 
-Then open http://127.0.0.1:9400/wp-admin/plugins.php, activate **Lab Reflist**, and go to **Tools → Lab Reflist debug**.
+Then open http://127.0.0.1:9400/wp-admin/plugins.php, activate **Lab Reflist**, and open **Reference Lists** in the admin menu.
 
 The site lives in memory and is reset each time you stop the command (Ctrl+C). Code changes are picked up on the next page load.
 

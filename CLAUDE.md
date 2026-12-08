@@ -7,8 +7,8 @@ Standing conventions for Claude Code sessions on this repository. `SPEC.md` is t
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Plan, API verification, decisions, CLAUDE.md | Approved 2026-12-07 |
-| 1 | Skeleton, autoloader, sources, normaliser, fixtures, unit tests, CI | **Done, awaiting approval** |
-| 2 | Admin: CPT, list table, edit screen, REST preview, query helper, help, settings, capabilities | Not started |
+| 1 | Skeleton, autoloader, sources, normaliser, fixtures, unit tests, CI | Approved 2026-12-07 |
+| 2 | Admin: CPT, list table, edit screen, REST preview, query helper, help, settings, capabilities | **Done, awaiting approval** |
 | 3 | Stored results, HTML cache, cron, shortcode, templates, CSS | Not started |
 | 4 | Block, i18n, uninstall, readme.txt, blueprint, release ZIP, Plugin Check, a11y | Not started |
 | 5 | Staging install support, user guide | Not started |
