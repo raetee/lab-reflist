@@ -1,0 +1,120 @@
+<?php
+declare(strict_types=1);
+
+namespace LabReflist\Tests\Model;
+
+use Brain\Monkey\Functions;
+use LabReflist\Model\Identifier;
+use LabReflist\Model\ListSettings;
+use LabReflist\Model\SearchOptions;
+use LabReflist\Support\PubTypes;
+use LabReflist\Tests\TestCase;
+
+final class ListSettingsTest extends TestCase {
+
+	protected function setUp(): void {
+		parent::setUp();
+		Functions\when( 'sanitize_text_field' )->alias( static fn( $s ): string => trim( strip_tags( (string) $s ) ) );
+	}
+
+	public function test_new_list_defaults(): void {
+		$s = ListSettings::from_stored( '', 1000 );
+		$this->assertSame( 'europepmc', $s->get( 'source' ) );
+		$this->assertTrue( $s->get( 'include_preprints' ) );
+		$this->assertTrue( $s->get( 'hide_published_preprints' ) );
+		$this->assertSame( PubTypes::DEFAULT_EXCLUDED, $s->get( 'exclude_types' ) );
+		$this->assertSame( 500, $s->get( 'max_results' ) );
+		$this->assertSame( SearchOptions::SORT_NEWEST, $s->get( 'sort' ) );
+		$this->assertSame( 6, $s->get( 'authors_shown' ) );
+		$this->assertSame( 'ol', $s->get( 'layout' ) );
+		$this->assertTrue( $s->get( 'link_doi' ) );
+		$this->assertFalse( $s->get( 'new_tab' ) );
+		$this->assertSame( 'inherit', $s->get( 'refresh' ) );
+	}
+
+	public function test_global_display_defaults_apply_to_unsaved_keys_only(): void {
+		$s = ListSettings::from_stored( array( 'layout' => 'p' ), 1000, array( 'layout' => 'ul', 'authors_shown' => 3 ) );
+		$this->assertSame( 'p', $s->get( 'layout' ) );
+		$this->assertSame( 3, $s->get( 'authors_shown' ) );
+	}
+
+	public function test_absent_checkboxes_mean_off(): void {
+		$s = ListSettings::from_input( array( 'query' => 'q' ), 1000 );
+		$this->assertFalse( $s->get( 'include_preprints' ) );
+		$this->assertFalse( $s->get( 'link_doi' ) );
+	}
+
+	public function test_query_is_stored_as_typed_except_control_characters(): void {
+		$query = "AUTH:\"Lochmüller H\" AND (AFF:\"Ottawa\" OR <x>)\r\nNOT foo\x07";
+		$s     = ListSettings::from_input( array( 'query' => $query ), 1000 );
+		$this->assertSame( "AUTH:\"Lochmüller H\" AND (AFF:\"Ottawa\" OR <x>)\nNOT foo", $s->get( 'query' ) );
+	}
+
+	public function test_invalid_values_fall_back(): void {
+		$s = ListSettings::from_input(
+			array(
+				'source'        => 'scopus',
+				'layout'        => 'table',
+				'sort'          => 'random',
+				'refresh'       => 'hourly',
+				'year_from'     => '1066',
+				'year_to'       => 'abc',
+				'max_results'   => '50000',
+				'authors_shown' => '-3',
+				'exclude_types' => array( 'errata', 'unknown' ),
+			),
+			800
+		);
+		$this->assertSame( 'europepmc', $s->get( 'source' ) );
+		$this->assertSame( 'ol', $s->get( 'layout' ) );
+		$this->assertSame( SearchOptions::SORT_NEWEST, $s->get( 'sort' ) );
+		$this->assertSame( 'inherit', $s->get( 'refresh' ) );
+		$this->assertNull( $s->get( 'year_from' ) );
+		$this->assertNull( $s->get( 'year_to' ) );
+		$this->assertSame( 800, $s->get( 'max_results' ) );
+		$this->assertSame( 0, $s->get( 'authors_shown' ) );
+		$this->assertSame( array( 'errata' ), $s->get( 'exclude_types' ) );
+	}
+
+	public function test_errors_and_warnings(): void {
+		$s = ListSettings::from_input(
+			array(
+				'query'       => '  ',
+				'year_from'   => '2024',
+				'year_to'     => '2020',
+				'exclude_ids' => "12345678\nnot an id\n10.1000/xyz # ok",
+			),
+			1000
+		);
+		$this->assertCount( 2, $s->errors() );
+		$this->assertCount( 1, $s->warnings() );
+		$this->assertStringContainsString( 'not an id', $s->warnings()[0] );
+		$this->assertCount( 2, $s->exclude_ids() );
+		$this->assertContainsOnlyInstancesOf( Identifier::class, $s->exclude_ids() );
+	}
+
+	public function test_search_options_and_helpers(): void {
+		$s = ListSettings::from_input(
+			array(
+				'query'                    => 'q',
+				'year_from'                => '2020',
+				'include_preprints'        => '1',
+				'hide_published_preprints' => '',
+				'max_results'              => '25',
+				'sort'                     => SearchOptions::SORT_ADDED,
+				'highlight'                => "Lochmüller H\n\n  Lochmuller H  ",
+				'exclude_types'            => array( 'letters' ),
+				'exclude_types_other'      => 'News; Clinical Trial Protocol',
+			),
+			1000
+		);
+		$o = $s->search_options();
+		$this->assertSame( 2020, $o->year_from );
+		$this->assertTrue( $o->include_preprints );
+		$this->assertFalse( $o->hide_published_preprints );
+		$this->assertSame( 25, $o->max_results );
+		$this->assertSame( SearchOptions::SORT_ADDED, $o->sort );
+		$this->assertSame( array( 'Lochmüller H', 'Lochmuller H' ), $s->highlight_names() );
+		$this->assertSame( array( 'letter', 'news', 'clinical trial protocol' ), array_keys( $s->excluded_type_names() ) );
+	}
+}
