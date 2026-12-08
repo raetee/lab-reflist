@@ -61,6 +61,18 @@ final class PipelineTest extends TestCase {
 		$this->assertSame( array( 'MED:1', 'MED:3', 'MED:2' ), self::uids( Pipeline::process( $found, array(), self::settings( array( 'sort' => SearchOptions::SORT_OLDEST ) ) )->records ) );
 	}
 
+	public function test_sort_uses_the_citation_year_before_the_date(): void {
+		// Published online in December 2025 but in a 2026 issue: it reads "2026", so it sorts with 2026.
+		$found = array(
+			self::rec( 'MED:1', '2026-03-01' ),
+			self::rec( 'MED:2', '2025-12-15', array( 'year' => 2026 ) ),
+			self::rec( 'MED:3', '2025-12-20' ),
+			self::rec( 'MED:4', '2026-01-10' ),
+		);
+		$this->assertSame( array( 'MED:1', 'MED:4', 'MED:2', 'MED:3' ), self::uids( Pipeline::sort( $found, SearchOptions::SORT_NEWEST ) ) );
+		$this->assertSame( array( 'MED:3', 'MED:2', 'MED:4', 'MED:1' ), self::uids( Pipeline::sort( $found, SearchOptions::SORT_OLDEST ) ) );
+	}
+
 	public function test_sort_by_date_added(): void {
 		$found = array(
 			self::rec( 'MED:1', '2025-01-01', array( 'added_date' => '2024-11-01' ) ),

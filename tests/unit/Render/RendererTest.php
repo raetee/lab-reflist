@@ -98,6 +98,34 @@ final class RendererTest extends TestCase {
 		$this->assertSame( 5, $hidden[1]['start'] );
 	}
 
+	public function test_order_by_year_gives_each_year_one_heading(): void {
+		// Stored order as sorted by date added (or by an older version): years interleave.
+		$records = array(
+			new Record( uid: 'MED:1', year: 2026 ),
+			new Record( uid: 'MED:2' ),
+			new Record( uid: 'MED:3', year: 2025 ),
+			new Record( uid: 'MED:4', year: 2027 ),
+			new Record( uid: 'MED:5', year: 2026 ),
+			new Record( uid: 'MED:6', year: 2025 ),
+		);
+
+		$newest = Renderer::order_by_year( $records, false );
+		$this->assertSame( array( 'MED:4', 'MED:1', 'MED:5', 'MED:3', 'MED:6', 'MED:2' ), self::uids( $newest ) );
+
+		$items  = array_map(
+			static fn( Record $r ): array => array(
+				'year' => $r->year,
+				'html' => $r->uid,
+			),
+			$newest
+		);
+		$groups = Renderer::groups( $items, true, 1 );
+		$this->assertSame( array( 2027, 2026, 2025, null ), array_column( $groups, 'year' ) );
+
+		$oldest = Renderer::order_by_year( $records, true );
+		$this->assertSame( array( 'MED:3', 'MED:6', 'MED:1', 'MED:5', 'MED:4', 'MED:2' ), self::uids( $oldest ) );
+	}
+
 	public function test_groups_without_years_is_one_group(): void {
 		$items  = array(
 			array(

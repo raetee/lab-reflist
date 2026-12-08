@@ -15,6 +15,7 @@ use LabReflist\Cache\HtmlCache;
 use LabReflist\Cron\Runner;
 use LabReflist\Model\ListSettings;
 use LabReflist\Model\Record;
+use LabReflist\Model\SearchOptions;
 use LabReflist\Storage\ResultStore;
 use LabReflist\Support\Options;
 
@@ -90,7 +91,13 @@ final class Renderer {
 	 * @param array<string, mixed> $display   Display options.
 	 */
 	public static function build( \WP_Post $list_post, array $display ): string {
-		$records   = self::select( ResultStore::records( $list_post->ID ), $display );
+		$records = ResultStore::records( $list_post->ID );
+		if ( ! empty( $display['group_by_year'] ) ) {
+			$oldest  = SearchOptions::SORT_OLDEST === PostType::settings( $list_post->ID )->get( 'sort' );
+			$records = self::order_by_year( $records, $oldest );
+		}
+
+		$records   = self::select( $records, $display );
 		$formatter = new CitationFormatter( $display, new AuthorHighlighter( (array) $display['highlight'] ) );
 
 		$items = array();
@@ -143,6 +150,27 @@ final class Renderer {
 		}
 		$limit = (int) $display['limit'];
 		return $limit > 0 ? array_slice( $records, 0, $limit ) : $records;
+	}
+
+	/**
+	 * Puts records in year order for year headings, keeping the stored order within each year, so
+	 * every year gets exactly one heading. Records without a year go last.
+	 *
+	 * @param array<Record> $records      Stored records, in order.
+	 * @param bool          $oldest_first Earliest year first (else latest first).
+	 * @return array<Record>
+	 */
+	public static function order_by_year( array $records, bool $oldest_first ): array {
+		usort(
+			$records,
+			static function ( Record $a, Record $b ) use ( $oldest_first ): int {
+				if ( null === $a->year || null === $b->year ) {
+					return ( null === $a->year ) <=> ( null === $b->year );
+				}
+				return $oldest_first ? $a->year <=> $b->year : $b->year <=> $a->year;
+			}
+		);
+		return $records;
 	}
 
 	/**

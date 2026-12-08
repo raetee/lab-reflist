@@ -161,17 +161,22 @@ final class Pipeline {
 	/**
 	 * Sorts records. "added" uses the date added to the database.
 	 *
+	 * Newest/oldest sort by the year shown in the citation first, then by the first publication date.
+	 * The two can differ: a paper published online in December 2025 may appear in a 2026 issue, and
+	 * sorting by date alone would put it among the 2025 papers while it reads "2026".
+	 *
 	 * @param array<Record> $records Records.
 	 * @param string        $sort    SearchOptions::SORT_*.
 	 * @return array<Record>
 	 */
 	public static function sort( array $records, string $sort ): array {
 		$key = static function ( Record $r ) use ( $sort ): string {
-			$date = SearchOptions::SORT_ADDED === $sort && '' !== $r->added_date ? $r->added_date : $r->pub_date;
-			if ( '' === $date && null !== $r->year ) {
-				$date = sprintf( '%04d-00-00', $r->year );
+			$year = $r->year ?? (int) substr( $r->pub_date, 0, 4 );
+			if ( SearchOptions::SORT_ADDED === $sort ) {
+				$date = '' !== $r->added_date ? $r->added_date : $r->pub_date;
+				return '' !== $date ? $date : sprintf( '%04d-00-00', $year );
 			}
-			return $date;
+			return sprintf( '%04d|%s', $year, $r->pub_date );
 		};
 		usort(
 			$records,
