@@ -79,12 +79,12 @@ final class ListTable {
 				break;
 			case 'labrl_refreshed':
 				$meta = ResultStore::meta( $post_id );
-				echo esc_html(
-					isset( $meta['time'] )
-						/* translators: %s: time difference, e.g. "3 hours". */
-						? sprintf( __( '%s ago', 'lab-reflist' ), human_time_diff( (int) $meta['time'] ) )
-						: __( 'Never', 'lab-reflist' )
-				);
+				$when = __( 'Never', 'lab-reflist' );
+				if ( isset( $meta['time'] ) ) {
+					/* translators: %s: time difference, e.g. "3 hours". */
+					$when = sprintf( __( '%s ago', 'lab-reflist' ), human_time_diff( (int) $meta['time'] ) );
+				}
+				echo esc_html( $when );
 				break;
 			case 'labrl_status':
 				self::status_cell( $post_id );
@@ -222,16 +222,17 @@ final class ListTable {
 			return;
 		}
 		$status = ResultStore::status( $post_id );
+		if ( $ok ) {
+			/* translators: %s: list title. */
+			$message = sprintf( __( '"%s" was refreshed.', 'lab-reflist' ), get_the_title( $post_id ) );
+		} else {
+			/* translators: 1: list title, 2: error message. */
+			$message = sprintf( __( '"%1$s" could not be refreshed: %2$s', 'lab-reflist' ), get_the_title( $post_id ), (string) ( $status['message'] ?? '' ) );
+		}
 		printf(
 			'<div class="notice notice-%1$s is-dismissible"><p>%2$s</p></div>',
 			$ok ? 'success' : 'error',
-			esc_html(
-				$ok
-					/* translators: %s: list title. */
-					? sprintf( __( '"%s" was refreshed.', 'lab-reflist' ), get_the_title( $post_id ) )
-					/* translators: 1: list title, 2: error message. */
-					: sprintf( __( '"%1$s" could not be refreshed: %2$s', 'lab-reflist' ), get_the_title( $post_id ), (string) ( $status['message'] ?? '' ) )
-			)
+			esc_html( $message )
 		);
 	}
 

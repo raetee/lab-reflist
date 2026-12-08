@@ -30,7 +30,7 @@
 		const options = [ { label: __( 'Choose a list…', 'lab-reflist' ), value: '' } ];
 		lists.forEach( ( list ) => options.push( { label: list.title, value: list.slug } ) );
 		if ( current && ! lists.some( ( list ) => list.slug === current ) ) {
-			/* translators: %s: list slug. */
+			/* translators: %s: slug of a list or view that no longer exists. */
 			options.push( { label: sprintf( __( '%s (not found)', 'lab-reflist' ), current ), value: current } );
 		}
 		return options;
@@ -42,10 +42,13 @@
 		own.forEach( ( view ) => options.push( { label: view.name, value: view.slug } ) );
 		shared
 			.filter( ( view ) => ! own.some( ( mine ) => mine.slug === view.slug ) )
-			/* translators: %s: view name. */
-			.forEach( ( view ) => options.push( { label: sprintf( __( '%s (shared)', 'lab-reflist' ), view.name ), value: view.slug } ) );
+			.forEach( ( view ) => {
+				/* translators: %s: name of a shared view. */
+				const label = sprintf( __( '%s (shared)', 'lab-reflist' ), view.name );
+				options.push( { label, value: view.slug } );
+			} );
 		if ( current && ! options.some( ( option ) => option.value === current ) ) {
-			/* translators: %s: view slug. */
+			/* translators: %s: slug of a list or view that no longer exists. */
 			options.push( { label: sprintf( __( '%s (not found)', 'lab-reflist' ), current ), value: current } );
 		}
 		return options;

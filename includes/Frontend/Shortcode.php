@@ -116,10 +116,11 @@ final class Shortcode {
 	 */
 	private static function missing( string $slug ): string {
 		if ( current_user_can( Activator::CAP ) ) {
-			$message = '' === $slug
-				? __( 'Reference list: add the list slug to the shortcode, e.g. [lab_reflist list="team"].', 'lab-reflist' )
+			$message = __( 'Reference list: add the list slug to the shortcode, e.g. [lab_reflist list="team"].', 'lab-reflist' );
+			if ( '' !== $slug ) {
 				/* translators: %s: list slug. */
-				: sprintf( __( 'Reference list: there is no published list with the slug "%s". Check the shortcode, or publish the list. (Only list editors see this message.)', 'lab-reflist' ), $slug );
+				$message = sprintf( __( 'Reference list: there is no published list with the slug "%s". Check the shortcode, or publish the list. (Only list editors see this message.)', 'lab-reflist' ), $slug );
+			}
 			return '<p class="labrl-notice">' . esc_html( $message ) . '</p>';
 		}
 		return '<!-- lab-reflist: list not found -->';
