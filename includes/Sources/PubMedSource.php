@@ -1,0 +1,298 @@
+<?php
+/**
+ * NCBI PubMed E-utilities adapter: esearch for ids, then esummary (JSON) in batches.
+ *
+ * @package LabReflist
+ */
+
+declare(strict_types=1);
+
+namespace LabReflist\Sources;
+
+use LabReflist\Http\ClientInterface;
+use LabReflist\Model\Identifier;
+use LabReflist\Model\Record;
+use LabReflist\Model\SearchOptions;
+use LabReflist\Model\SearchResult;
+
+/**
+ * See docs/phase0-plan.md §1.2 and decision D1.
+ */
+final class PubMedSource implements SourceInterface {
+
+	public const ESEARCH_URL  = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi';
+	public const ESUMMARY_URL = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi';
+	public const WEB_URL      = 'https://pubmed.ncbi.nlm.nih.gov/?term=';
+	public const TOOL         = 'lab-reflist';
+
+	/** PubMed esearch cannot return more than 9,999 ids. */
+	public const MAX_IDS = 9999;
+
+	private const SUMMARY_BATCH = 200;
+
+	/** @var callable(float): void */
+	private $sleeper;
+
+	/** Time of the previous request, for throttling. */
+	private float $last_request = 0.0;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param ClientInterface $client  HTTP client.
+	 * @param string          $email   Contact email (NCBI asks for tool + email).
+	 * @param string          $api_key Optional NCBI API key.
+	 * @param callable|null   $sleeper Receives seconds to wait; injectable for tests.
+	 */
+	public function __construct(
+		private readonly ClientInterface $client,
+		private readonly string $email = '',
+		private readonly string $api_key = '',
+		?callable $sleeper = null,
+	) {
+		$this->sleeper = $sleeper ?? static function ( float $seconds ): void {
+			usleep( (int) round( $seconds * 1_000_000 ) );
+		};
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function id(): string {
+		return 'pubmed';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function label(): string {
+		return 'PubMed';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function build_query( string $user_query, SearchOptions $options ): string {
+		$query = '(' . trim( $user_query ) . ')';
+		$range = $options->year_range();
+		if ( null !== $range ) {
+			$query .= sprintf( ' AND %d:%d[dp]', $range[0], $range[1] );
+		}
+		if ( ! $options->include_preprints ) {
+			$query .= ' NOT preprint[pt]';
+		}
+		return $query;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function search( string $user_query, SearchOptions $options ): SearchResult {
+		$query = $this->build_query( $user_query, $options );
+		[ $pmids, $total, $warnings ] = $this->esearch( $query, min( self::MAX_IDS, max( 1, $options->max_results ) ) );
+		[ $records, $summary_warnings ] = $this->esummary( $pmids );
+
+		if ( $options->include_preprints && $options->hide_published_preprints ) {
+			$records = array_filter( $records, static fn( Record $r ): bool => ! $r->is_preprint || '' === $r->published_version_uid );
+		}
+		$records = array_values( $records );
+		if ( SearchOptions::SORT_OLDEST === $options->sort ) {
+			// esearch only sorts newest first.
+			$records = array_reverse( $records );
+		}
+
+		return new SearchResult( $records, $total, $query, array_merge( $warnings, $summary_warnings ) );
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function fetch_by_ids( array $ids ): SearchResult {
+		$pmids    = array();
+		$terms    = array();
+		$warnings = array();
+		foreach ( $ids as $id ) {
+			switch ( $id->type ) {
+				case Identifier::PMID:
+					$pmids[] = $id->value;
+					break;
+				case Identifier::DOI:
+					$terms[] = '"' . str_replace( '"', '', $id->value ) . '"[doi]';
+					break;
+				case Identifier::PMCID:
+					$terms[] = $id->value . '[pmcid]';
+					break;
+				default:
+					/* translators: %s: a Europe PMC preprint id such as PPR123456. */
+					$warnings[] = sprintf( __( '%s is a Europe PMC preprint id and cannot be looked up in PubMed.', 'lab-reflist' ), $id->value );
+			}
+		}
+
+		$query = implode( ' OR ', $terms );
+		if ( array() !== $terms ) {
+			[ $found ] = $this->esearch( $query, self::MAX_IDS );
+			$pmids     = array_merge( $pmids, $found );
+		}
+
+		[ $records, $summary_warnings ] = $this->esummary( array_values( array_unique( $pmids ) ) );
+		$keyed = array();
+		foreach ( $records as $record ) {
+			$keyed[ $record->uid ] = $record;
+		}
+
+		$lookup_ids = array_filter( $ids, static fn( Identifier $id ): bool => Identifier::PPR !== $id->type );
+		return new SearchResult(
+			array_values( $keyed ),
+			count( $keyed ),
+			$query,
+			array_merge( $warnings, $summary_warnings, EuropePmcSource::not_found_warnings( $lookup_ids, $keyed ) )
+		);
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function build_web_search_url( string $full_query ): string {
+		return self::WEB_URL . rawurlencode( $full_query );
+	}
+
+	/**
+	 * Runs esearch.
+	 *
+	 * @param string $term   Full query.
+	 * @param int    $retmax Maximum ids.
+	 * @return array{0: array<string>, 1: int, 2: array<string>} PMIDs (newest first), total count, warnings.
+	 */
+	private function esearch( string $term, int $retmax ): array {
+		$data = $this->request(
+			self::ESEARCH_URL,
+			array(
+				'db'      => 'pubmed',
+				'term'    => $term,
+				'retmax'  => $retmax,
+				'sort'    => 'pub_date',
+				'retmode' => 'json',
+			)
+		);
+
+		$result = $data['esearchresult'] ?? null;
+		if ( ! is_array( $result ) ) {
+			throw new SourceError( __( 'PubMed returned an incomplete search response.', 'lab-reflist' ) );
+		}
+		if ( isset( $result['ERROR'] ) ) {
+			throw new SourceError(
+				/* translators: %s: error message from PubMed. */
+				sprintf( __( 'PubMed reported an error: %s', 'lab-reflist' ), (string) $result['ERROR'] )
+			);
+		}
+		if ( ! isset( $result['count'], $result['idlist'] ) || ! is_array( $result['idlist'] ) ) {
+			throw new SourceError( __( 'PubMed returned an incomplete search response.', 'lab-reflist' ) );
+		}
+
+		return array(
+			array_values( array_map( 'strval', array_filter( $result['idlist'], 'is_scalar' ) ) ),
+			(int) $result['count'],
+			self::search_warnings( $result ),
+		);
+	}
+
+	/**
+	 * Turns esearch errorlist/warninglist into editor-facing warnings. PubMed silently drops terms it
+	 * cannot find and searches the rest, which can produce a completely different list.
+	 *
+	 * @param array<string, mixed> $result esearchresult object.
+	 * @return array<string>
+	 */
+	public static function search_warnings( array $result ): array {
+		$warnings  = array();
+		$not_found = array();
+		foreach ( array( 'errorlist', 'warninglist' ) as $list_key ) {
+			foreach ( array( 'phrasesnotfound', 'quotedphrasesnotfound' ) as $key ) {
+				$items = $result[ $list_key ][ $key ] ?? array();
+				if ( is_array( $items ) ) {
+					$not_found = array_merge( $not_found, array_filter( $items, 'is_string' ) );
+				}
+			}
+		}
+		$not_found = array_values( array_unique( array_filter( array_map( 'trim', $not_found ) ) ) );
+		if ( array() !== $not_found ) {
+			$warnings[] = sprintf(
+				/* translators: %s: comma-separated search terms. */
+				__( 'PubMed could not find these terms and ignored them, so results may not match your intent: %s', 'lab-reflist' ),
+				implode( ', ', $not_found )
+			);
+		}
+		$messages = $result['warninglist']['outputmessages'] ?? array();
+		if ( is_array( $messages ) ) {
+			foreach ( array_filter( $messages, 'is_string' ) as $message ) {
+				/* translators: %s: a message from PubMed. */
+				$warnings[] = sprintf( __( 'PubMed: %s', 'lab-reflist' ), $message );
+			}
+		}
+		return $warnings;
+	}
+
+	/**
+	 * Runs esummary in batches.
+	 *
+	 * @param array<string> $pmids PMIDs in the desired order.
+	 * @return array{0: array<Record>, 1: array<string>} Records in the same order, and warnings.
+	 */
+	private function esummary( array $pmids ): array {
+		$records  = array();
+		$warnings = array();
+		foreach ( array_chunk( $pmids, self::SUMMARY_BATCH ) as $batch ) {
+			$data = $this->request(
+				self::ESUMMARY_URL,
+				array(
+					'db'      => 'pubmed',
+					'id'      => implode( ',', $batch ),
+					'retmode' => 'json',
+					'version' => '2.0',
+				)
+			);
+			$result = $data['result'] ?? null;
+			if ( ! is_array( $result ) || ! isset( $result['uids'] ) || ! is_array( $result['uids'] ) ) {
+				throw new SourceError( __( 'PubMed returned an incomplete summary response.', 'lab-reflist' ) );
+			}
+			foreach ( $batch as $pmid ) {
+				$raw    = $result[ $pmid ] ?? null;
+				$record = is_array( $raw ) ? PubMedNormaliser::normalise( $raw ) : null;
+				if ( null === $record ) {
+					/* translators: %s: a PubMed id. */
+					$warnings[] = sprintf( __( 'PubMed returned no summary for PMID %s.', 'lab-reflist' ), $pmid );
+					continue;
+				}
+				$records[] = $record;
+			}
+		}
+		return array( $records, $warnings );
+	}
+
+	/**
+	 * Throttled POST with tool/email/api_key added; returns decoded JSON.
+	 *
+	 * @param string                               $url    Endpoint.
+	 * @param array<string, string|int|float|bool> $fields Form fields.
+	 * @return array<string, mixed>
+	 */
+	private function request( string $url, array $fields ): array {
+		$fields['tool'] = self::TOOL;
+		if ( '' !== $this->email ) {
+			$fields['email'] = $this->email;
+		}
+		if ( '' !== $this->api_key ) {
+			$fields['api_key'] = $this->api_key;
+		}
+
+		// NCBI allows 3 requests/second without a key, 10 with one. Leave a small margin.
+		$interval = '' !== $this->api_key ? 0.11 : 0.34;
+		$wait     = $this->last_request + $interval - microtime( true );
+		if ( $this->last_request > 0 && $wait > 0 ) {
+			( $this->sleeper )( $wait );
+		}
+		$this->last_request = microtime( true );
+
+		return SourceError::decode_json( $this->client->post_form( $url, $fields ), $this->label() );
+	}
+}
