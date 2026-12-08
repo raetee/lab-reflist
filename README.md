@@ -2,7 +2,7 @@
 
 A WordPress plugin that shows lists of scientific references, each generated from a saved Europe PMC or PubMed search. See [readme.txt](readme.txt) for what it does, [SPEC.md](SPEC.md) for the specification and [docs/phase0-plan.md](docs/phase0-plan.md) for the design decisions.
 
-Status: **Phase 4** (block, packaging, publish-readiness). Not yet tested on a real site.
+Status: **Phase 4 approved**; Phase 5 (staging install and user guide) next. Not yet tested on a real site.
 
 ## Try it
 
