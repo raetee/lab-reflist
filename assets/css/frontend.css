@@ -1,0 +1,6 @@
+/* Lab Reflist: minimal defaults. Switch off in Reference Lists → Settings to style lists yourself. */
+.labrl-list .labrl-ref{margin:0 0 .75em}
+.labrl-ref__label,.labrl-ref__oa,.labrl-ref__cited{font-size:.875em;font-style:italic}
+.labrl-ref__links{font-size:.875em}
+.labrl-year-heading{margin:1.25em 0 .5em}
+.labrl-more>summary{cursor:pointer;margin:.5em 0}

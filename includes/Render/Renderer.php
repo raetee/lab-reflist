@@ -1,0 +1,204 @@
+<?php
+/**
+ * Turns a list's stored results into HTML, through an overridable template, with caching.
+ *
+ * @package LabReflist
+ */
+
+declare(strict_types=1);
+
+namespace LabReflist\Render;
+
+use LabReflist\Activator;
+use LabReflist\Admin\PostType;
+use LabReflist\Cache\HtmlCache;
+use LabReflist\Cron\Runner;
+use LabReflist\Model\ListSettings;
+use LabReflist\Model\Record;
+use LabReflist\Storage\ResultStore;
+use LabReflist\Support\Options;
+
+/**
+ * Never makes an external request: it reads only the stored results. A list without results renders
+ * nothing for visitors, a short notice for list editors, and schedules a background refresh.
+ *
+ * Filters:
+ * - labrl_record (Record $record, WP_Post $list): change a record before it is formatted;
+ * - labrl_reference_html (string $html, Record $record, WP_Post $list): change one reference's HTML.
+ */
+final class Renderer {
+
+	public const STYLE = 'labrl-frontend';
+
+	/**
+	 * Registers the front-end stylesheet (enqueued only when a list is shown).
+	 */
+	public static function register_style(): void {
+		wp_register_style( self::STYLE, plugin_dir_url( LABRL_FILE ) . 'assets/css/frontend.css', array(), LABRL_VERSION );
+	}
+
+	/**
+	 * Display options for a list: its saved settings with overrides on top.
+	 *
+	 * @param ListSettings         $settings  List settings.
+	 * @param array<string, mixed> $overrides From ShortcodeAtts::parse() or the block.
+	 * @return array<string, mixed>
+	 */
+	public static function display_options( ListSettings $settings, array $overrides ): array {
+		$values  = $settings->to_array();
+		$display = array_intersect_key( $values, ListSettings::display_defaults() );
+
+		$display['search_link_text'] = (string) $values['search_link_text'];
+		$display['highlight']        = $settings->highlight_names();
+		$display['limit']            = 0;
+		$display['years']            = null;
+
+		return array_merge( $display, array_intersect_key( $overrides, $display ) );
+	}
+
+	/**
+	 * HTML for a list.
+	 *
+	 * @param \WP_Post             $list      List post.
+	 * @param array<string, mixed> $overrides Display overrides.
+	 */
+	public static function render( \WP_Post $list, array $overrides = array() ): string {
+		if ( ! ResultStore::has_results( $list->ID ) ) {
+			Runner::schedule_single( $list->ID );
+			if ( current_user_can( Activator::CAP ) ) {
+				return '<p class="labrl-notice">' . esc_html__( 'This reference list has not been fetched yet. A refresh has been scheduled; reload the page in a minute or two. (Only list editors see this message.)', 'lab-reflist' ) . '</p>';
+			}
+			return '<!-- lab-reflist: no results yet -->';
+		}
+
+		$display = self::display_options( PostType::settings( $list->ID ), $overrides );
+		self::enqueue_style();
+
+		$key  = HtmlCache::key( $list->ID, $display );
+		$html = HtmlCache::get( $key );
+		if ( null === $html ) {
+			$html = self::build( $list, $display );
+			HtmlCache::set( $key, $html );
+		}
+		return $html;
+	}
+
+	/**
+	 * Builds the HTML (no cache).
+	 *
+	 * @param \WP_Post             $list    List post.
+	 * @param array<string, mixed> $display Display options.
+	 */
+	public static function build( \WP_Post $list, array $display ): string {
+		$records   = self::select( ResultStore::records( $list->ID ), $display );
+		$formatter = new CitationFormatter( $display, new AuthorHighlighter( (array) $display['highlight'] ) );
+
+		$items = array();
+		foreach ( $records as $record ) {
+			$filtered = apply_filters( 'labrl_record', $record, $list );
+			$record   = $filtered instanceof Record ? $filtered : $record;
+			$items[]  = array(
+				'year' => $record->year,
+				'html' => (string) apply_filters( 'labrl_reference_html', $formatter->format( $record ), $record, $list ),
+			);
+		}
+
+		$initial = (int) $display['initial_show'];
+		$split   = $initial > 0 && count( $items ) > $initial ? $initial : count( $items );
+		$group   = ! empty( $display['group_by_year'] );
+		$meta    = ResultStore::meta( $list->ID );
+
+		$args = array(
+			'list_id'     => $list->ID,
+			'slug'        => $list->post_name,
+			'layout'      => (string) $display['layout'],
+			'total'       => count( $items ),
+			'visible'     => self::groups( array_slice( $items, 0, $split ), $group, 1 ),
+			'hidden'      => self::groups( array_slice( $items, $split ), $group, $split + 1 ),
+			'search_url'  => ! empty( $display['search_link'] ) ? (string) ( $meta['web_url'] ?? '' ) : '',
+			'search_text' => self::search_text( (string) $display['search_link_text'], (string) ( $meta['source'] ?? '' ) ),
+		);
+
+		ob_start();
+		load_template( self::template_path(), false, $args );
+		return trim( (string) ob_get_clean() );
+	}
+
+	/**
+	 * Applies the "years" and "limit" display options.
+	 *
+	 * @param array<Record>        $records Stored records, in order.
+	 * @param array<string, mixed> $display Display options.
+	 * @return array<Record>
+	 */
+	public static function select( array $records, array $display ): array {
+		if ( is_array( $display['years'] ) ) {
+			[ $from, $to ] = $display['years'];
+			$records       = array_values(
+				array_filter(
+					$records,
+					static fn( Record $r ): bool => null !== $r->year && $r->year >= $from && $r->year <= $to
+				)
+			);
+		}
+		$limit = (int) $display['limit'];
+		return $limit > 0 ? array_slice( $records, 0, $limit ) : $records;
+	}
+
+	/**
+	 * Groups items for the template: one group per year when grouping, else one group.
+	 *
+	 * @param array<array{year: int|null, html: string}> $items  Items.
+	 * @param bool                                       $by_year Group by year.
+	 * @param int                                        $start  Number of the first item (for <ol start>).
+	 * @return array<array{year: int|null, start: int, items: array<string>}>
+	 */
+	public static function groups( array $items, bool $by_year, int $start ): array {
+		$groups = array();
+		foreach ( $items as $item ) {
+			$year = $by_year ? $item['year'] : null;
+			$last = array_key_last( $groups );
+			if ( null === $last || ( $by_year && $groups[ $last ]['year'] !== $year ) ) {
+				$groups[] = array(
+					'year'  => $year,
+					'start' => $start,
+					'items' => array(),
+				);
+				$last     = array_key_last( $groups );
+			}
+			$groups[ $last ]['items'][] = $item['html'];
+			++$start;
+		}
+		return $groups;
+	}
+
+	/**
+	 * Text of the "View full search" link.
+	 *
+	 * @param string $custom    Text set for the list.
+	 * @param string $source_id Source of the stored results.
+	 */
+	private static function search_text( string $custom, string $source_id ): string {
+		if ( '' !== $custom ) {
+			return $custom;
+		}
+		return 'pubmed' === $source_id ? __( 'View all on PubMed', 'lab-reflist' ) : __( 'View all on Europe PMC', 'lab-reflist' );
+	}
+
+	/**
+	 * The template file: {theme}/lab-reflist/list.php if it exists, else the plugin's own.
+	 */
+	public static function template_path(): string {
+		$theme = locate_template( array( 'lab-reflist/list.php' ) );
+		return '' !== $theme ? $theme : LABRL_DIR . 'templates/list.php';
+	}
+
+	/**
+	 * Enqueues the stylesheet unless an administrator switched it off.
+	 */
+	private static function enqueue_style(): void {
+		if ( ! empty( Options::get( 'load_css' ) ) ) {
+			wp_enqueue_style( self::STYLE );
+		}
+	}
+}

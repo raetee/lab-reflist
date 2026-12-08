@@ -1,0 +1,153 @@
+<?php
+declare(strict_types=1);
+
+namespace LabReflist\Tests\Render;
+
+use Brain\Monkey\Functions;
+use LabReflist\Model\ListSettings;
+use LabReflist\Model\Record;
+use LabReflist\Render\Renderer;
+use LabReflist\Tests\TestCase;
+
+final class RendererTest extends TestCase {
+
+	protected function setUp(): void {
+		parent::setUp();
+		Functions\when( 'sanitize_text_field' )->alias( static fn( $s ): string => trim( strip_tags( (string) $s ) ) );
+	}
+
+	/** @return array<Record> */
+	private static function records(): array {
+		return array(
+			new Record( uid: 'MED:1', year: 2026 ),
+			new Record( uid: 'MED:2', year: 2025 ),
+			new Record( uid: 'MED:3', year: 2025 ),
+			new Record( uid: 'MED:4', year: 2023 ),
+			new Record( uid: 'MED:5' ),
+		);
+	}
+
+	/**
+	 * @param array<Record> $records Records.
+	 * @return array<string>
+	 */
+	private static function uids( array $records ): array {
+		return array_map( static fn( Record $r ): string => $r->uid, $records );
+	}
+
+	public function test_select_applies_years_then_limit(): void {
+		$this->assertSame(
+			array( 'MED:1', 'MED:2', 'MED:3', 'MED:4', 'MED:5' ),
+			self::uids(
+				Renderer::select(
+					self::records(),
+					array(
+						'years' => null,
+						'limit' => 0,
+					)
+				)
+			)
+		);
+		$this->assertSame(
+			array( 'MED:2', 'MED:3' ),
+			self::uids(
+				Renderer::select(
+					self::records(),
+					array(
+						'years' => array( 2024, 2025 ),
+						'limit' => 0,
+					)
+				)
+			),
+			'Records without a year are left out when a year range is given'
+		);
+		$this->assertSame(
+			array( 'MED:1', 'MED:2' ),
+			self::uids(
+				Renderer::select(
+					self::records(),
+					array(
+						'years' => array( 2025, 9999 ),
+						'limit' => 2,
+					)
+				)
+			)
+		);
+	}
+
+	public function test_groups_by_year_with_continuous_numbering(): void {
+		$items = array_map(
+			static fn( Record $r ): array => array(
+				'year' => $r->year,
+				'html' => $r->uid,
+			),
+			self::records()
+		);
+
+		$groups = Renderer::groups( array_slice( $items, 0, 3 ), true, 1 );
+		$this->assertCount( 2, $groups );
+		$this->assertSame( 2026, $groups[0]['year'] );
+		$this->assertSame( 1, $groups[0]['start'] );
+		$this->assertSame( array( 'MED:2', 'MED:3' ), $groups[1]['items'] );
+		$this->assertSame( 2, $groups[1]['start'] );
+
+		$hidden = Renderer::groups( array_slice( $items, 3 ), true, 4 );
+		$this->assertSame( 2023, $hidden[0]['year'] );
+		$this->assertSame( 4, $hidden[0]['start'], 'Numbering continues after the "Show all" split' );
+		$this->assertNull( $hidden[1]['year'] );
+		$this->assertSame( 5, $hidden[1]['start'] );
+	}
+
+	public function test_groups_without_years_is_one_group(): void {
+		$items  = array(
+			array(
+				'year' => 2026,
+				'html' => 'a',
+			),
+			array(
+				'year' => 2025,
+				'html' => 'b',
+			),
+		);
+		$groups = Renderer::groups( $items, false, 1 );
+		$this->assertCount( 1, $groups );
+		$this->assertNull( $groups[0]['year'] );
+		$this->assertSame( array( 'a', 'b' ), $groups[0]['items'] );
+		$this->assertSame( array(), Renderer::groups( array(), true, 1 ) );
+	}
+
+	public function test_display_options_take_only_known_overrides(): void {
+		$settings = ListSettings::from_stored(
+			array(
+				'layout'       => 'ol',
+				'highlight'    => 'Lochmüller H',
+				'initial_show' => 10,
+			),
+			1000
+		);
+		$display  = Renderer::display_options(
+			$settings,
+			array(
+				'layout'      => 'ul',
+				'limit'       => 3,
+				'years'       => array( 2020, 2026 ),
+				'query'       => 'injected',
+				'max_results' => 9999,
+			)
+		);
+		$this->assertSame( 'ul', $display['layout'] );
+		$this->assertSame( 3, $display['limit'] );
+		$this->assertSame( array( 2020, 2026 ), $display['years'] );
+		$this->assertSame( 10, $display['initial_show'] );
+		$this->assertArrayNotHasKey( 'query', $display, 'Search settings cannot be overridden from a page' );
+		$this->assertArrayNotHasKey( 'max_results', $display );
+		$this->assertContains( 'Lochmüller H', $display['highlight'] );
+	}
+
+	public function test_display_options_defaults_without_overrides(): void {
+		$display = Renderer::display_options( ListSettings::from_stored( array(), 1000 ), array() );
+		$this->assertSame( 0, $display['limit'] );
+		$this->assertNull( $display['years'] );
+		$this->assertSame( '', $display['search_link_text'] );
+	}
+}
