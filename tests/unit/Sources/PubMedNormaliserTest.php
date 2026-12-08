@@ -96,6 +96,10 @@ final class PubMedNormaliserTest extends TestCase {
 		);
 	}
 
+	public function test_added_date_from_entrez_history(): void {
+		$this->assertSame( '2020-11-11', $this->records( 'esummary-mixed.json' )['33176083']->added_date );
+	}
+
 	#[DataProvider( 'dates' )]
 	public function test_parse_date( string $in, string $out ): void {
 		$this->assertSame( $out, PubMedNormaliser::parse_date( $in ) );

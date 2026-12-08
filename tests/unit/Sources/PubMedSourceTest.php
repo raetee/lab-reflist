@@ -172,6 +172,27 @@ final class PubMedSourceTest extends TestCase {
 		$this->assertSame( PubMedSource::ESUMMARY_URL, $client->requests[0]['url'] );
 	}
 
+	public function test_oldest_first_asks_for_the_last_ids(): void {
+		$client = new FakeClient(
+			array(
+				self::fixture( 'pubmed/esearch-lochmuller-h.json' ),
+				self::fixture( 'pubmed/esearch-lochmuller-h.json' ),
+				self::fixture( 'pubmed/esummary-reference-pmids.json' ),
+			)
+		);
+		$this->source( $client )->search( 'lochmuller h', new SearchOptions( max_results: 11, sort: SearchOptions::SORT_OLDEST ) );
+		$this->assertCount( 3, $client->requests );
+		$this->assertArrayNotHasKey( 'retstart', $client->requests[0]['fields'] );
+		$this->assertSame( 750 - 11, $client->requests[1]['fields']['retstart'], 'Fixture reports 750 hits' );
+		$this->assertSame( 11, $client->requests[1]['fields']['retmax'] );
+	}
+
+	public function test_date_added_uses_pubmed_default_order(): void {
+		$client = new FakeClient( array( self::fixture( 'pubmed/esearch-no-results.json' ) ) );
+		$this->source( $client )->search( 'q', new SearchOptions( sort: SearchOptions::SORT_ADDED ) );
+		$this->assertArrayNotHasKey( 'sort', $client->requests[0]['fields'] );
+	}
+
 	public function test_web_search_url(): void {
 		$this->assertSame(
 			'https://pubmed.ncbi.nlm.nih.gov/?term=%28lochmuller%20h%29%20AND%202020%3A2024%5Bdp%5D',

@@ -55,6 +55,7 @@ final class EuropePmcNormaliser {
 			issue: self::str( $raw, 'issue' ),
 			pages: self::str( $raw, 'pageInfo' ),
 			pub_date: self::iso_date( self::str( $raw, 'firstPublicationDate' ) ),
+			added_date: self::iso_date( self::str( $raw, 'firstIndexDate' ) ),
 			pub_types: $pub_types,
 			is_preprint: $is_preprint,
 			preprint_server: $server,

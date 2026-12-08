@@ -31,7 +31,8 @@ final class Record {
 	 * @param string        $volume                Volume.
 	 * @param string        $issue                 Issue.
 	 * @param string        $pages                 Page range or article number.
-	 * @param string        $pub_date              ISO date (YYYY-MM-DD) used for sorting; may be "".
+	 * @param string        $pub_date              ISO date (YYYY-MM-DD) of first publication, used for sorting; may be "".
+	 * @param string        $added_date            ISO date the record was added to the database (for "date added" sorting).
 	 * @param array<string> $pub_types             Publication types, lower case, in the source's vocabulary.
 	 * @param bool          $is_preprint           True for preprints.
 	 * @param string        $preprint_server       e.g. "bioRxiv".
@@ -54,6 +55,7 @@ final class Record {
 		public readonly string $issue = '',
 		public readonly string $pages = '',
 		public readonly string $pub_date = '',
+		public readonly string $added_date = '',
 		public readonly array $pub_types = array(),
 		public readonly bool $is_preprint = false,
 		public readonly string $preprint_server = '',
@@ -86,14 +88,27 @@ final class Record {
 		if ( '' !== $this->doi ) {
 			$urls['doi'] = 'https://doi.org/' . $this->doi;
 		}
-		$parts = explode( ':', $this->uid, 2 );
-		if ( 2 === count( $parts ) && '' !== $parts[0] && '' !== $parts[1] ) {
-			$urls['europepmc'] = 'https://europepmc.org/article/' . rawurlencode( $parts[0] ) . '/' . rawurlencode( $parts[1] );
+		$europepmc = self::europepmc_url( $this->uid );
+		if ( '' !== $europepmc ) {
+			$urls['europepmc'] = $europepmc;
 		}
 		if ( '' !== $this->pmid ) {
 			$urls['pubmed'] = 'https://pubmed.ncbi.nlm.nih.gov/' . rawurlencode( $this->pmid ) . '/';
 		}
 		return $urls;
+	}
+
+	/**
+	 * Europe PMC article page for a uid such as "MED:12345678" or "PPR:PPR123456"; "" if malformed.
+	 *
+	 * @param string $uid Source-qualified id.
+	 */
+	public static function europepmc_url( string $uid ): string {
+		$parts = explode( ':', $uid, 2 );
+		if ( 2 !== count( $parts ) || '' === $parts[0] || '' === $parts[1] ) {
+			return '';
+		}
+		return 'https://europepmc.org/article/' . rawurlencode( $parts[0] ) . '/' . rawurlencode( $parts[1] );
 	}
 
 	/**
@@ -143,6 +158,7 @@ final class Record {
 			issue: $str( 'issue' ),
 			pages: $str( 'pages' ),
 			pub_date: $str( 'pub_date' ),
+			added_date: $str( 'added_date' ),
 			pub_types: $list( 'pub_types' ),
 			is_preprint: true === ( $data['is_preprint'] ?? false ),
 			preprint_server: $str( 'preprint_server' ),

@@ -104,8 +104,19 @@ final class PubMedSource implements SourceInterface {
 	 * @throws SourceError On an API error or malformed response.
 	 */
 	public function search( string $user_query, SearchOptions $options ): SearchResult {
-		$query                          = $this->build_query( $user_query, $options );
-		[ $pmids, $total, $warnings ]   = $this->esearch( $query, min( self::MAX_IDS, max( 1, $options->max_results ) ) );
+		$query  = $this->build_query( $user_query, $options );
+		$retmax = min( self::MAX_IDS, max( 1, $options->max_results ) );
+		// "Date added" is PubMed's default order ("most recent"); otherwise sort by publication date.
+		$sort = SearchOptions::SORT_ADDED === $options->sort ? '' : 'pub_date';
+
+		[ $pmids, $total, $warnings ] = $this->esearch( $query, $retmax, $sort );
+
+		// esearch can only sort newest first. For "oldest first", fetch the last $retmax ids instead.
+		if ( SearchOptions::SORT_OLDEST === $options->sort && $total > $retmax ) {
+			$retstart = min( $total - $retmax, self::MAX_IDS - 1 );
+			[ $pmids ] = $this->esearch( $query, $retmax, $sort, $retstart );
+		}
+
 		[ $records, $summary_warnings ] = $this->esummary( $pmids );
 
 		if ( $options->include_preprints && $options->hide_published_preprints ) {
@@ -113,7 +124,6 @@ final class PubMedSource implements SourceInterface {
 		}
 		$records = array_values( $records );
 		if ( SearchOptions::SORT_OLDEST === $options->sort ) {
-			// esearch only sorts newest first.
 			$records = array_reverse( $records );
 		}
 
@@ -181,22 +191,27 @@ final class PubMedSource implements SourceInterface {
 	/**
 	 * Runs esearch.
 	 *
-	 * @param string $term   Full query.
-	 * @param int    $retmax Maximum ids.
+	 * @param string $term     Full query.
+	 * @param int    $retmax   Maximum ids.
+	 * @param string $sort     "pub_date", or "" for PubMed's default (most recently added first).
+	 * @param int    $retstart Offset of the first id.
 	 * @return array{0: array<string>, 1: int, 2: array<string>} PMIDs (newest first), total count, warnings.
 	 * @throws SourceError On an API error or malformed response.
 	 */
-	private function esearch( string $term, int $retmax ): array {
-		$data = $this->request(
-			self::ESEARCH_URL,
-			array(
-				'db'      => 'pubmed',
-				'term'    => $term,
-				'retmax'  => $retmax,
-				'sort'    => 'pub_date',
-				'retmode' => 'json',
-			)
+	private function esearch( string $term, int $retmax, string $sort = 'pub_date', int $retstart = 0 ): array {
+		$fields = array(
+			'db'      => 'pubmed',
+			'term'    => $term,
+			'retmax'  => $retmax,
+			'retmode' => 'json',
 		);
+		if ( '' !== $sort ) {
+			$fields['sort'] = $sort;
+		}
+		if ( $retstart > 0 ) {
+			$fields['retstart'] = $retstart;
+		}
+		$data = $this->request( self::ESEARCH_URL, $fields );
 
 		$result = $data['esearchresult'] ?? null;
 		if ( ! is_array( $result ) ) {

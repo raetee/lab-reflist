@@ -16,6 +16,8 @@ final class SearchOptions {
 
 	public const SORT_NEWEST = 'newest';
 	public const SORT_OLDEST = 'oldest';
+	public const SORT_ADDED  = 'added';
+	public const SORTS       = array( self::SORT_NEWEST, self::SORT_OLDEST, self::SORT_ADDED );
 
 	/** Earliest year sent when only "to" is given (sources need a closed range). */
 	public const MIN_YEAR = 1800;
@@ -28,7 +30,7 @@ final class SearchOptions {
 	 * @param bool     $include_preprints        Whether preprints are wanted at all.
 	 * @param bool     $hide_published_preprints Hide preprints that have a published version.
 	 * @param int      $max_results              Stop after this many records.
-	 * @param string   $sort                     SORT_NEWEST or SORT_OLDEST.
+	 * @param string   $sort                     SORT_NEWEST (publication date), SORT_OLDEST, or SORT_ADDED (date added to the database, newest first).
 	 */
 	public function __construct(
 		public readonly ?int $year_from = null,

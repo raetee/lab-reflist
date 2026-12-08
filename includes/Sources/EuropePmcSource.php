@@ -79,7 +79,11 @@ final class EuropePmcSource implements SourceInterface {
 	 */
 	public function search( string $user_query, SearchOptions $options ): SearchResult {
 		$query = $this->build_query( $user_query, $options );
-		$sort  = SearchOptions::SORT_OLDEST === $options->sort ? 'P_PDATE_D asc' : 'P_PDATE_D desc';
+		$sort  = match ( $options->sort ) {
+			SearchOptions::SORT_OLDEST => 'P_PDATE_D asc',
+			SearchOptions::SORT_ADDED  => 'FIRST_IDATE_D desc',
+			default                    => 'P_PDATE_D desc',
+		};
 		$max   = max( 1, $options->max_results );
 
 		[ $records, $total ] = $this->fetch_all( $query, 'lite', $sort, $max );

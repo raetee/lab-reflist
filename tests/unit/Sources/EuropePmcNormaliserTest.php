@@ -45,6 +45,10 @@ final class EuropePmcNormaliserTest extends TestCase {
 		$this->assertSame( 41, $r->cited_by_count );
 	}
 
+	public function test_added_date_from_first_index_date(): void {
+		$this->assertSame( '2020-11-12', $this->records( 'lite-mixed-ids.json' )['MED:33176083']->added_date );
+	}
+
 	public function test_article_number_in_pages(): void {
 		$r = $this->records( 'lite-mixed-ids.json' )['MED:34930981'];
 		$this->assertSame( 'Sci Rep', $r->journal_abbrev );

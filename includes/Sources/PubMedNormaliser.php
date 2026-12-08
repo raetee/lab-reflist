@@ -83,6 +83,7 @@ final class PubMedNormaliser {
 			issue: self::str( $raw, 'issue' ),
 			pages: self::str( $raw, 'pages' ),
 			pub_date: $pub_date,
+			added_date: self::history_date( $raw, 'entrez' ),
 			pub_types: $pub_types,
 			is_preprint: $is_preprint,
 			preprint_server: $is_preprint ? self::str( $raw, 'source' ) : '',
@@ -105,6 +106,22 @@ final class PubMedNormaliser {
 		$month = self::MONTHS[ strtolower( $m[2] ?? '' ) ] ?? 1;
 		$day   = isset( $m[3] ) ? (int) $m[3] : 1;
 		return sprintf( '%04d-%02d-%02d', (int) $m[1], $month, $day );
+	}
+
+	/**
+	 * A date from history[] ("2020/11/11 17:16") as YYYY-MM-DD, e.g. "entrez" = date added to PubMed.
+	 *
+	 * @param array<string, mixed> $raw    Raw summary.
+	 * @param string               $status pubstatus value.
+	 */
+	private static function history_date( array $raw, string $status ): string {
+		foreach ( is_array( $raw['history'] ?? null ) ? $raw['history'] : array() as $entry ) {
+			if ( is_array( $entry ) && ( $entry['pubstatus'] ?? '' ) === $status
+				&& preg_match( '~^(\d{4})/(\d{2})/(\d{2})~', self::str( $entry, 'date' ), $m ) ) {
+				return $m[1] . '-' . $m[2] . '-' . $m[3];
+			}
+		}
+		return '';
 	}
 
 	/**
