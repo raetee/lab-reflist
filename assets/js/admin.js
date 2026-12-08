@@ -38,6 +38,7 @@
 		const done = () => {
 			const label = button.textContent;
 			button.textContent = __( 'Copied', 'lab-reflist' );
+			wp.a11y.speak( __( 'Shortcode copied to the clipboard.', 'lab-reflist' ) );
 			setTimeout( () => ( button.textContent = label ), 1500 );
 		};
 		if ( navigator.clipboard ) {

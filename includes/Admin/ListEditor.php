@@ -526,7 +526,16 @@ final class ListEditor {
 				<label for="<?php echo esc_attr( $id( 'initial_show' ) ); ?>"><?php esc_html_e( 'Initially show', 'lab-reflist' ); ?></label>
 				<input type="number" min="0" class="small-text" id="<?php echo esc_attr( $id( 'initial_show' ) ); ?>" name="<?php echo esc_attr( $name( 'initial_show' ) ); ?>" value="<?php echo esc_attr( (string) $values['initial_show'] ); ?>">
 			</span>
-			<p class="description"><?php esc_html_e( '"Authors shown": 0 shows all authors. "Initially show": the rest go behind a "Show all" toggle; 0 shows everything.', 'lab-reflist' ); ?></p>
+			<span>
+				<label for="<?php echo esc_attr( $id( 'heading_level' ) ); ?>"><?php esc_html_e( 'Year headings', 'lab-reflist' ); ?></label>
+				<select id="<?php echo esc_attr( $id( 'heading_level' ) ); ?>" name="<?php echo esc_attr( $name( 'heading_level' ) ); ?>">
+					<?php for ( $level = 2; $level <= 6; $level++ ) : ?>
+						<?php /* translators: %d: HTML heading level, 2 to 6. */ ?>
+						<option value="<?php echo esc_attr( (string) $level ); ?>" <?php selected( (int) ( $values['heading_level'] ?? 3 ), $level ); ?>><?php echo esc_html( sprintf( __( 'Heading %d', 'lab-reflist' ), $level ) ); ?></option>
+					<?php endfor; ?>
+				</select>
+			</span>
+			<p class="description"><?php esc_html_e( '"Authors shown": 0 shows all authors. "Initially show": the rest go behind a "Show all" toggle; 0 shows everything. "Year headings": pick one level below the heading above the list (for example Heading 3 under a Heading 2), so screen readers can navigate the page.', 'lab-reflist' ); ?></p>
 		</div>
 		<fieldset class="labrl-field">
 			<legend><?php esc_html_e( 'Options', 'lab-reflist' ); ?></legend>

@@ -70,6 +70,7 @@ final class ListSettings {
 			'authors_shown'  => 6,
 			'layout'         => 'ol',
 			'group_by_year'  => false,
+			'heading_level'  => 3,
 			'initial_show'   => 0,
 			'link_doi'       => true,
 			'link_europepmc' => true,
@@ -212,6 +213,7 @@ final class ListSettings {
 		}
 		$out['authors_shown'] = self::int_between( $in['authors_shown'] ?? $d['authors_shown'], 0, 100, 6 );
 		$out['initial_show']  = self::int_between( $in['initial_show'] ?? $d['initial_show'], 0, 10000, 0 );
+		$out['heading_level'] = self::int_between( $in['heading_level'] ?? $d['heading_level'], 2, 6, 3 );
 		$out['layout']        = in_array( $in['layout'] ?? '', self::LAYOUTS, true ) ? $in['layout'] : 'ol';
 		return $out;
 	}

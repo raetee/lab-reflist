@@ -181,11 +181,19 @@ final class CitationFormatter {
 	 * @param string $title_text Plain title.
 	 */
 	private function link( string $url, string $label, string $title_text ): string {
-		$aria = '' === $title_text
-			? $label
+		$aria = $label;
+		if ( '' !== $title_text ) {
 			/* translators: 1: link text such as "DOI", 2: article title. */
-			: sprintf( __( '%1$s for %2$s', 'lab-reflist' ), $label, $title_text );
-		$new_tab = ! empty( $this->display['new_tab'] ) ? ' target="_blank" rel="noopener"' : '';
+			$aria = sprintf( __( '%1$s for %2$s', 'lab-reflist' ), $label, $title_text );
+		}
+
+		$new_tab = '';
+		if ( ! empty( $this->display['new_tab'] ) ) {
+			$new_tab = ' target="_blank" rel="noopener"';
+			/* translators: %s: accessible link name, e.g. "DOI for A study of DMD". */
+			$aria = sprintf( __( '%s (opens in a new tab)', 'lab-reflist' ), $aria );
+		}
+
 		return sprintf(
 			'<a class="labrl-ref__link" href="%1$s" aria-label="%2$s"%3$s>%4$s</a>',
 			esc_url( $url ),

@@ -1,0 +1,60 @@
+name: Release
+
+# Push a tag such as v0.1.0 to build lab-reflist-0.1.0.zip and attach it to a GitHub release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    name: Build the plugin ZIP
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check that the tag matches every version string
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          fail=0
+          check() { if ! grep -qE "$2" "$1"; then echo "::error file=$1::version is not $v"; fail=1; fi; }
+          check lab-reflist.php "^ \* Version: +${v}$"
+          check lab-reflist.php "define\( 'LABRL_VERSION', '${v}' \);"
+          check readme.txt "^Stable tag: ${v}$"
+          check assets/block/block.json "\"version\": \"${v}\""
+          check assets/block/index.asset.php "'version' +=> '${v}'"
+          check CHANGELOG.md "^## ${v}"
+          exit $fail
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: wp-cli
+          coverage: none
+
+      - name: Build the plugin folder as it will ship
+        run: |
+          mkdir -p build/lab-reflist
+          rsync -a --exclude-from=.distignore ./ build/lab-reflist/
+
+      - name: Add the translation template
+        run: |
+          mkdir -p build/lab-reflist/languages
+          wp i18n make-pot build/lab-reflist build/lab-reflist/languages/lab-reflist.pot --slug=lab-reflist --domain=lab-reflist
+
+      - name: Zip
+        run: |
+          cd build
+          zip -rq "lab-reflist-${GITHUB_REF_NAME#v}.zip" lab-reflist
+          unzip -l "lab-reflist-${GITHUB_REF_NAME#v}.zip"
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "build/lab-reflist-${GITHUB_REF_NAME#v}.zip" \
+            --title "Lab Reflist ${GITHUB_REF_NAME#v}" \
+            --notes "Install: Plugins → Add New → Upload Plugin, then choose this ZIP. Changes: see CHANGELOG.md." \
+            --prerelease

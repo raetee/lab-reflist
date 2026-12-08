@@ -78,6 +78,15 @@ final class ListSettingsTest extends TestCase {
 		$this->assertSame( 800, $s->get( 'max_results' ) );
 		$this->assertSame( 0, $s->get( 'authors_shown' ) );
 		$this->assertSame( array( 'errata' ), $s->get( 'exclude_types' ) );
+		$this->assertSame( 3, $s->get( 'heading_level' ) );
+	}
+
+	public function test_heading_level_is_kept_between_2_and_6(): void {
+		$this->assertSame( 2, ListSettings::sanitize_display( array( 'heading_level' => '2' ) )['heading_level'] );
+		$this->assertSame( 6, ListSettings::sanitize_display( array( 'heading_level' => '6' ) )['heading_level'] );
+		$this->assertSame( 2, ListSettings::sanitize_display( array( 'heading_level' => '1' ) )['heading_level'] );
+		$this->assertSame( 6, ListSettings::sanitize_display( array( 'heading_level' => '7' ) )['heading_level'] );
+		$this->assertSame( 3, ListSettings::sanitize_display( array( 'heading_level' => 'h4' ) )['heading_level'] );
 	}
 
 	public function test_errors_and_warnings(): void {

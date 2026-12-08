@@ -122,6 +122,7 @@ final class Renderer {
 			'list_id'     => $list_post->ID,
 			'slug'        => $list_post->post_name,
 			'layout'      => (string) $display['layout'],
+			'heading'     => 'h' . min( 6, max( 2, (int) ( $display['heading_level'] ?? 3 ) ) ),
 			'total'       => count( $items ),
 			'visible'     => self::groups( array_slice( $items, 0, $split ), $group, 1 ),
 			'hidden'      => self::groups( array_slice( $items, $split ), $group, $split + 1 ),

@@ -94,6 +94,7 @@ final class CitationFormatterTest extends TestCase {
 
 		$html = $this->formatter( array( 'new_tab' => true ) )->format( $this->article() );
 		$this->assertStringContainsString( 'target="_blank" rel="noopener"', $html );
+		$this->assertStringContainsString( 'aria-label="DOI for A study of DMD (opens in a new tab)"', $html );
 	}
 
 	public function test_link_settings_switch_links_off(): void {

@@ -6,6 +6,7 @@
  *
  * Available in $args:
  * - list_id (int), slug (string), layout ('ol', 'ul' or 'p'), total (int, number of references);
+ * - heading ('h2' to 'h6'): the element for year headings;
  * - visible, hidden: arrays of groups. "hidden" holds the references behind the "Show all" toggle.
  *   Each group: year (int, or null when not grouping by year), start (number of its first reference),
  *   items (array of reference HTML, already escaped);
@@ -16,7 +17,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$labrl_layout = in_array( $args['layout'], array( 'ol', 'ul', 'p' ), true ) ? $args['layout'] : 'ol';
+$labrl_heading = isset( $args['heading'] ) && in_array( $args['heading'], array( 'h2', 'h3', 'h4', 'h5', 'h6' ), true ) ? $args['heading'] : 'h3';
+$labrl_layout  = in_array( $args['layout'], array( 'ol', 'ul', 'p' ), true ) ? $args['layout'] : 'ol';
 ?>
 <div class="labrl-list labrl-list--<?php echo esc_attr( $labrl_layout ); ?>" data-list="<?php echo esc_attr( $args['slug'] ); ?>">
 	<?php if ( 0 === $args['total'] ) : ?>
@@ -35,7 +37,7 @@ $labrl_layout = in_array( $args['layout'], array( 'ol', 'ul', 'p' ), true ) ? $a
 		<?php endif; ?>
 		<?php foreach ( $args[ $labrl_part ] as $labrl_group ) : ?>
 			<?php if ( null !== $labrl_group['year'] ) : ?>
-				<h3 class="labrl-year-heading"><?php echo esc_html( (string) $labrl_group['year'] ); ?></h3>
+				<<?php echo esc_attr( $labrl_heading ); ?> class="labrl-year-heading"><?php echo esc_html( (string) $labrl_group['year'] ); ?></<?php echo esc_attr( $labrl_heading ); ?>>
 			<?php endif; ?>
 			<?php if ( 'p' === $labrl_layout ) : ?>
 				<?php foreach ( $labrl_group['items'] as $labrl_item ) : ?>
